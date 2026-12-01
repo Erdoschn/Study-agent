@@ -257,3 +257,97 @@ def test_gateway_http_authenticates_and_proxies_deepseek_non_stream(monkeypatch)
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+def test_siwc_refresh_rotates_credentials_and_preserves_registration(monkeypatch):
+    from integrations import openai_siwc
+
+    backend = MemoryKeyring()
+    store = CredentialStore(backend=backend)
+    store.set_json(openai_siwc.CREDENTIAL_NAME, {
+        "client_id": "oaiapp_registered",
+        "subject": "account-subject",
+        "access_token": "expired-access",
+        "refresh_token": "old-refresh",
+        "id_token": "old-id-token",
+        "expires_at": 1,
+        "earliest_refresh_at": 0,
+        "scopes": sorted(openai_siwc.REQUIRED_SCOPES),
+    })
+    registration = {
+        "client_id": "oaiapp_registered",
+        "subject": "account-subject",
+        "email": "student@example.com",
+    }
+    store.set_json(openai_siwc.REGISTRATION_NAME, registration)
+    manager = openai_siwc.ChatGPTCredentialManager(store)
+
+    captured = {}
+
+    def fake_post_form(url, values):
+        captured["url"] = url
+        captured["values"] = values
+        return {
+            "access_token": "new-access",
+            "refresh_token": "rotated-refresh",
+            "id_token": "new-id-token",
+            "expires_in": 3600,
+            "earliest_refresh_at": 0,
+            "scope": " ".join(openai_siwc.REQUIRED_SCOPES),
+        }
+
+    monkeypatch.setattr(openai_siwc, "_post_form", fake_post_form)
+    assert manager.access_token() == "new-access"
+    assert captured["url"] == openai_siwc.TOKEN_ENDPOINT
+    assert captured["values"]["refresh_token"] == "old-refresh"
+    assert captured["values"]["client_id"] == "oaiapp_registered"
+    refreshed = store.get_json(openai_siwc.CREDENTIAL_NAME)
+    assert refreshed["refresh_token"] == "rotated-refresh"
+    assert refreshed["id_token"] == "new-id-token"
+    assert store.get_json(openai_siwc.REGISTRATION_NAME) == registration
+
+
+def test_siwc_disconnect_clears_tokens_but_retains_client_registration(monkeypatch):
+    from integrations import openai_siwc
+
+    backend = MemoryKeyring()
+    store = CredentialStore(backend=backend)
+    store.set_json(openai_siwc.CREDENTIAL_NAME, {
+        "client_id": "oaiapp_registered",
+        "refresh_token": "renewable-token",
+        "access_token": "access-token",
+    })
+    registration = {
+        "client_id": "oaiapp_registered",
+        "subject": "account-subject",
+        "email": "student@example.com",
+    }
+    store.set_json(openai_siwc.REGISTRATION_NAME, registration)
+    manager = openai_siwc.ChatGPTCredentialManager(store)
+    monkeypatch.setattr(manager, "_openid_configuration", lambda: {
+        "revocation_endpoint": "https://auth.openai.com/revoke",
+    })
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["body"] = request.data.decode("ascii")
+        return FakeResponse()
+
+    monkeypatch.setattr(openai_siwc.urllib.request, "urlopen", fake_urlopen)
+    manager.disconnect()
+
+    assert captured["url"] == "https://auth.openai.com/revoke"
+    assert "token=renewable-token" in captured["body"]
+    assert store.get_json(openai_siwc.CREDENTIAL_NAME) is None
+    assert store.get_json(openai_siwc.REGISTRATION_NAME) == registration
