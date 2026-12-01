@@ -74,6 +74,10 @@ def _load_target(model_name: str) -> tuple[dict[str, Any], dict[str, Any], dict[
     if not model_config.get("enabled", False):
         raise ValueError(f"模型 {model_name!r} 未启用。")
 
+    raw_headers = provider.get("headers", {})
+    if raw_headers is not None and not isinstance(raw_headers, dict):
+        raise ValueError("Provider headers 必须是 JSON 对象。")
+
     api_key = provider.get("api_key")
     if not isinstance(api_key, str) or not api_key.strip():
         raise ValueError(f"Provider {provider_name!r} 缺少有效的 api_key。")
@@ -164,6 +168,11 @@ def run_smoke_test(config: dict[str, Any], model_name: str) -> str:
         response = response.strip()
         if not response:
             raise RuntimeError("API 请求成功，但模型返回了空内容。")
+        if "SAIL_OK" not in response:
+            raise RuntimeError(
+                "API 请求成功，但模型没有返回预期标记 SAIL_OK；"
+                f"实际响应：{response[:200]}"
+            )
         return response
     finally:
         factory.close()
@@ -200,10 +209,11 @@ def main() -> int:
 
         provider_name = str(model_config.get("provider", "unknown"))
         model_id = str(model_config.get("model", ""))
+        configured_headers = provider.get("headers") or {}
         tier = next(
             (
                 str(value)
-                for key, value in provider.get("headers", {}).items()
+                for key, value in configured_headers.items()
                 if str(key).casefold() == "x-sail-service-tier"
             ),
             "provider default",
