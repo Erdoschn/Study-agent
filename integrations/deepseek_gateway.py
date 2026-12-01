@@ -279,24 +279,24 @@ class DeepSeekGateway:
                                     usage = _extract_stream_usage(line) or usage
                                     self.wfile.write(line)
                                     self.wfile.flush()
-                                self._record_usage(status="success", usage=usage, started=started, model=model)
+                                gateway._record_usage(status="success", usage=usage, started=started, model=model)
                             except (BrokenPipeError, ConnectionResetError):
-                                self._record_usage(status="client_disconnected", usage=usage, started=started, model=model)
+                                gateway._record_usage(status="client_disconnected", usage=usage, started=started, model=model)
                             return
 
                         response_body = upstream.read(MAX_RESPONSE_BYTES + 1)
                         if len(response_body) > MAX_RESPONSE_BYTES:
-                            self._record_usage(status="invalid_response", usage=None, started=started, error_type="ResponseTooLarge", model=model)
+                            gateway._record_usage(status="invalid_response", usage=None, started=started, error_type="ResponseTooLarge", model=model)
                             self._send_json(502, {"error": {"message": "DeepSeek response exceeded the gateway limit."}})
                             return
                         try:
                             response_payload = json.loads(response_body.decode("utf-8"))
                         except (UnicodeDecodeError, json.JSONDecodeError):
-                            self._record_usage(status="invalid_response", usage=None, started=started, error_type="InvalidJSON", model=model)
+                            gateway._record_usage(status="invalid_response", usage=None, started=started, error_type="InvalidJSON", model=model)
                             self._send_json(502, {"error": {"message": "DeepSeek returned an invalid JSON response."}})
                             return
                         usage = response_payload.get("usage") if isinstance(response_payload, dict) else None
-                        self._record_usage(
+                        gateway._record_usage(
                             status="success",
                             usage=usage if isinstance(usage, dict) else None,
                             started=started,
@@ -309,7 +309,7 @@ class DeepSeekGateway:
                         self.end_headers()
                         self.wfile.write(response_body)
                 except urllib.error.HTTPError as exc:
-                    self._record_usage(status="error", usage=None, started=started, error_type=f"HTTP{exc.code}", model=model)
+                    gateway._record_usage(status="error", usage=None, started=started, error_type=f"HTTP{exc.code}", model=model)
                     self._send_json(exc.code if 400 <= exc.code < 500 else 502, {
                         "error": {
                             "message": "The DeepSeek upstream rejected the request.",
@@ -317,10 +317,10 @@ class DeepSeekGateway:
                         }
                     })
                 except (urllib.error.URLError, TimeoutError) as exc:
-                    self._record_usage(status="error", usage=None, started=started, error_type=type(exc).__name__, model=model)
+                    gateway._record_usage(status="error", usage=None, started=started, error_type=type(exc).__name__, model=model)
                     self._send_json(502, {"error": {"message": "DeepSeek upstream is unavailable."}})
                 except Exception as exc:
-                    self._record_usage(status="error", usage=None, started=started, error_type=type(exc).__name__, model=model)
+                    gateway._record_usage(status="error", usage=None, started=started, error_type=type(exc).__name__, model=model)
                     if not self.close_connection:
                         self._send_json(502, {"error": {"message": "Gateway request failed."}})
 
