@@ -1,0 +1,164 @@
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from integrations.credential_store import CredentialStore
+from integrations.deepseek_gateway import (
+    DEFAULT_MODELS,
+    DeepSeekGateway,
+    _authorization_matches,
+    is_loopback_host,
+    validate_gateway_payload,
+)
+from integrations.openai_siwc import OpenAISiwcClient
+
+
+class MemoryKeyring:
+    def __init__(self):
+        self.values = {}
+
+    def get_password(self, service, username):
+        return self.values.get((service, username))
+
+    def set_password(self, service, username, password):
+        self.values[(service, username)] = password
+
+    def delete_password(self, service, username):
+        self.values.pop((service, username), None)
+
+
+def test_credential_store_uses_injected_backend():
+    backend = MemoryKeyring()
+    store = CredentialStore(backend=backend)
+    store.set_json("session", {"access_token": "secret"})
+    assert store.get_json("session") == {"access_token": "secret"}
+    store.delete_secret("session")
+    assert store.get_secret("session") is None
+
+
+def test_gateway_is_loopback_only_and_rejects_unknown_models():
+    assert is_loopback_host("127.0.0.1")
+    assert is_loopback_host("::1")
+    assert is_loopback_host("localhost")
+    assert not is_loopback_host("0.0.0.0")
+    assert not is_loopback_host("192.0.2.1")
+
+    with pytest.raises(ValueError, match="loopback"):
+        DeepSeekGateway(
+            host="0.0.0.0",
+            upstream_api_key="upstream",
+            gateway_api_key="local",
+        )
+    with pytest.raises(ValueError, match="not enabled"):
+        validate_gateway_payload(
+            json.dumps({
+                "model": "gpt-6.2-sol",
+                "messages": [{"role": "user", "content": "hi"}],
+            }).encode()
+        )
+
+
+def test_gateway_enables_final_chunk_usage_for_streaming():
+    payload, streaming = validate_gateway_payload(json.dumps({
+        "model": DEFAULT_MODELS[0],
+        "messages": [{"role": "user", "content": "hello"}],
+        "stream": True,
+    }).encode("utf-8"))
+    assert streaming is True
+    assert payload["stream_options"]["include_usage"] is True
+
+
+def test_gateway_auth_uses_exact_bearer_match():
+    assert _authorization_matches("Bearer local-secret", "local-secret")
+    assert not _authorization_matches("Bearer wrong", "local-secret")
+    assert not _authorization_matches("local-secret", "local-secret")
+
+
+def test_siwc_client_uses_responses_stream_and_records_completed_usage(monkeypatch):
+    captured = {}
+    lines = [
+        b'event: response.output_text.delta\n',
+        b'data: {"type":"response.output_text.delta","delta":"Study Agent "}\n',
+        b'\n',
+        b'data: {"type":"response.output_text.delta","delta":"connected"}\n',
+        b'\n',
+        b'data: {"type":"response.completed","response":{"usage":{"input_tokens":12,"output_tokens":4,"total_tokens":16}}}\n',
+        b'\n',
+    ]
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def __iter__(self):
+            return iter(lines)
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["headers"] = dict(request.header_items())
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    from integrations import openai_siwc
+    monkeypatch.setattr(
+        openai_siwc,
+        "ChatGPTCredentialManager",
+        lambda: SimpleNamespace(access_token=lambda: "oauth-access-token"),
+    )
+    monkeypatch.setattr("integrations.openai_siwc.urllib.request.urlopen", fake_urlopen)
+    usage_events = []
+    recorder = SimpleNamespace(record=lambda **kwargs: usage_events.append(kwargs))
+    client = OpenAISiwcClient(model="account-model", usage_recorder=recorder)
+
+    answer = client.generate(
+        "system instructions",
+        "user question",
+        json_mode=True,
+        reasoning_effort="high",
+    )
+
+    assert answer == "Study Agent connected"
+    assert captured["url"] == "https://api.openai.com/v1/responses"
+    assert captured["payload"]["store"] is False
+    assert captured["payload"]["stream"] is True
+    assert captured["payload"]["instructions"] == "system instructions"
+    assert captured["payload"]["text"]["format"]["type"] == "json_object"
+    assert captured["payload"]["reasoning"]["effort"] == "high"
+    assert captured["headers"]["Authorization"] == "Bearer oauth-access-token"
+    assert usage_events[0]["status"] == "success"
+    assert usage_events[0]["usage"]["total_tokens"] == 16
+
+
+def test_siwc_rejects_streams_that_never_complete(monkeypatch):
+    from integrations import openai_siwc
+    monkeypatch.setattr(
+        openai_siwc,
+        "ChatGPTCredentialManager",
+        lambda: SimpleNamespace(access_token=lambda: "oauth-access-token"),
+    )
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def __iter__(self):
+            return iter([b'data: {"type":"response.output_text.delta","delta":"partial"}\n'])
+
+    monkeypatch.setattr(
+        openai_siwc.urllib.request,
+        "urlopen",
+        lambda *_args, **_kwargs: FakeResponse(),
+    )
+    client = OpenAISiwcClient(model="account-model")
+    with pytest.raises(RuntimeError, match="response.completed"):
+        client.generate("system", "user")
