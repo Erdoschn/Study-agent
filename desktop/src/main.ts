@@ -617,19 +617,21 @@ process.on("unhandledRejection", (reason) => {
   console.error("[startup] unhandled rejection:", reason);
 });
 
-// Electron needs the userData directory to exist before it can create its
-// single-instance lock file. On a fresh Windows profile this directory may
-// not have been created yet, causing requestSingleInstanceLock() to fail.
-app.setName("Study Agent");
-app.setAppUserModelId(APP_ID);
-const userDataPath = app.getPath("userData");
+// Electron needs the default userData directory to exist before it can
+// create its single-instance lock file. Keep app metadata changes inside
+// whenReady: moving setName/setAppUserModelId before Electron initialization
+// can terminate startup on some Windows installations.
+console.log("[startup] preparing single-instance lock directory");
+let userDataPath = "";
 let userDataDirectoryError: unknown = null;
 try {
+  userDataPath = app.getPath("userData");
+  console.log("[startup] default userData path:", userDataPath);
   mkdirSync(userDataPath, { recursive: true });
   console.log("[startup] userData directory ready:", userDataPath);
 } catch (error) {
   userDataDirectoryError = error;
-  console.error("[startup] failed to create userData directory:", error);
+  console.error("[startup] failed to prepare userData directory:", error);
 }
 
 console.log("[startup] requesting single-instance lock");
@@ -657,6 +659,8 @@ if (!gotLock) {
   void app.whenReady().then(async () => {
     console.log("[startup] app.whenReady resolved");
     try {
+      app.setName("Study Agent");
+      app.setAppUserModelId(APP_ID);
       await ensureUserDirectories();
       console.log("[startup] user directories ready:", app.getPath("userData"));
       registerIpc();
