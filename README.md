@@ -545,17 +545,23 @@ only when paid-model use is explicitly intended.
 推荐使用统一入口：
 
 ```powershell
+$env:STUDY_AGENT_ALLOW_PAID = "1"
 python examples/study_agent_unified_api.py
 ```
 
-统一入口默认监听 `http://127.0.0.1:8001/v1`，同时提供本地聊天网页和 OpenAI-compatible API。网页右上角可以选择：
+统一入口默认监听 `http://127.0.0.1:8001/v1`，同时提供本地聊天网页和 OpenAI-compatible API。**Unified API 默认使用 API-only 模式**：本地聊天网页仍然可用，但不会创建 DeepSeek Web 浏览器会话，也不会弹出浏览器等待登录或执行预热。
 
-- `Web Model` (`deepseek-web`)：通过本机可见浏览器调用 DeepSeek Web，支持原始文件附件。
-- `API Model` (`study-agent`)：通过配置中启用的非浏览器 Provider 和 ModelRouter 运行；需要在 `config` 中配置可用的 API 模型。该模式暂不支持浏览器原始附件。
+如需临时启用浏览器版 DeepSeek Web，可在启动前设置：
 
-`/v1/models` 会列出 Web Model，并在配置存在可用的非浏览器模型时列出 API Model。Coder 的本机知识问答桥接保留在 `/internal/study/ask`。旧的 `examples/study_agent_api.py` 和 `examples/deepseek_web_study_agent_api.py` 暂时保留作为兼容/回滚入口；完成迁移与调用方验证前不要删除。
+```powershell
+$env:STUDY_AGENT_WEB_MODEL_ENABLED = "1"
+```
 
-前端模型选择器会从 `/v1/models` 动态读取模型列表：除 `deepseek-web` 和自动路由别名 `study-agent` 外，也会列出 `config/providers.json` 中已启用的每个 API 模型。选择具体模型时，后端会按需创建只包含该模型的独立 Router，避免静默切换到其他 Provider。多轮对话会按顺序发送当前对话中已完成的 user/assistant 历史；切换模型不会清空历史。提示词固定前缀保持稳定、变化的对话历史追加在后，有利于支持 prompt caching 的 Provider 复用前缀；实际缓存命中率由所选模型/服务端决定，不能由客户端保证。
+也可以在本地 `config/providers.json` 顶层设置 `"web_model_enabled": true`。环境变量优先级更高；默认值为 `false`。禁用后网页只显示 API Model 选择器，不会把请求发送到 `deepseek-web`。
+
+`/v1/models` 会列出启用的 API Provider 所返回的模型。前端模型选择器会动态读取该目录；后端按需为选中的具体模型建立独立 Router，避免静默切换到其他 Provider。若配置了可用的 `models` 条目，还会提供自动路由别名 `study-agent`。多轮对话会按顺序发送当前对话中已完成的 user/assistant 历史；切换模型不会清空历史。提示词固定前缀保持稳定、变化的对话历史追加在后，有利于支持 prompt caching 的 Provider 复用前缀；实际缓存命中率由所选模型/服务端决定，不能由客户端保证。
+
+Coder 的本机知识问答桥接保留在 `/internal/study/ask`。旧的 `examples/study_agent_api.py` 和 `examples/deepseek_web_study_agent_api.py` 暂时保留作为兼容/回滚入口；完成迁移与调用方验证前不要删除。
 
 ### 启动前检查 HKUST GenAI
 
@@ -1493,8 +1499,8 @@ Neither snapshot is exposed as a Coder action, neither is mounted into the execu
 
 ### Unified API: automatic model discovery and API attachments
 
-- The unified API queries each enabled OpenAI-compatible Provider's `/models` endpoint and adds newly discovered model IDs to the UI selector without requiring one `models` entry per upstream model. Use the UI's refresh button to refresh catalogs. Discovery is best-effort per provider; a failed provider does not hide models from other providers.
-- Newly discovered model IDs are namespaced as `auto:<provider>:<upstream-model-id>`. They are marked **pricing unknown**; the UI asks for confirmation before first use, and API callers must send `allow_unknown_cost: true`. Check the provider's price/credit policy before use. Model presence in `/models` does not prove that inference works or that the model is free. This explicit confirmation is separate from the `STUDY_AGENT_ALLOW_PAID=1` setting used to expose configured models already marked as paid.
+- The unified API queries each enabled OpenAI-compatible Provider's `/models` endpoint and adds newly discovered model IDs to the UI selector without requiring one `models` entry per upstream model. The `models` object may be empty, but manually configured entries remain useful for trusted pricing and capability metadata. **Keep an entry for each model whose cost should be estimated accurately** (for example, the Sail model); unused upstream models can be discovered automatically.
+- Newly discovered model IDs are namespaced as `auto:<provider>:<upstream-model-id>`. They are marked **pricing unknown**; the UI asks for confirmation before first use, and API callers must send `allow_unknown_cost: true`. Such calls do not have a configured per-model cost estimate in the usage log. Check the provider's price/credit policy before use. Model presence in `/models` does not prove that inference works or that the model is free. This explicit confirmation is separate from the `STUDY_AGENT_ALLOW_PAID=1` setting used to expose configured models already marked as paid.
 - Web Model continues to receive raw attachments through the browser session. API Models locally extract text from PDF, DOCX, XLSX, PPTX, and common text/code files before sending the extracted content to the selected model. File parsing limits apply. Image attachments still require Web Model because provider vision protocols and model capabilities are not uniform in the current text-only Agent adapter.
 - Local extraction dependencies are installed through `pip install -r requirements.txt`. The original binary document is not forwarded to API Providers; only extracted text is included in the request.
 

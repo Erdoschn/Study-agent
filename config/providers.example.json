@@ -1,6 +1,7 @@
 {
   "debug": true,
   "default_role": "reasoner",
+  "web_model_enabled": false,
   "browser_automation": {
     "timing": {
       "send_interval_seconds": {"min": 6, "max": 15},
