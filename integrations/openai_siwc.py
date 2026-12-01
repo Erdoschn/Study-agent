@@ -11,6 +11,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -61,8 +62,33 @@ def _post_form(url: str, values: dict[str, str], timeout: int = 30) -> dict[str,
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read(1024 * 1024).decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        # Do not include the response body: authorization endpoints can echo sensitive data.
-        raise RuntimeError(f"OpenAI OAuth request failed with HTTP {exc.code}.") from exc
+        # OAuth error codes/descriptions are useful for diagnosing rejected grants.
+        # Parse only the standard error fields and redact token/code-like values;
+        # never print the raw response body.
+        try:
+            error_payload = json.loads(exc.read(64 * 1024).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError, OSError):
+            error_payload = {}
+        detail_parts = []
+        if isinstance(error_payload, dict):
+            error_code = error_payload.get("error")
+            if isinstance(error_code, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", error_code):
+                detail_parts.append(error_code)
+            description = error_payload.get("error_description")
+            if isinstance(description, str):
+                description = re.sub(
+                    r"(?i)\\b(access_token|refresh_token|id_token|client_secret|code_verifier|authorization_code)\\b\\s*[:=]\\s*[^\\s,;]+",
+                    r"\\1=[redacted]",
+                    description,
+                )
+                description = re.sub(r"\\b[A-Za-z0-9_-]{48,}\\b", "[redacted]", description)
+                description = " ".join(description.split())[:240]
+                if description:
+                    detail_parts.append(description)
+        detail = f" ({': '.join(detail_parts)})" if detail_parts else ""
+        raise RuntimeError(
+            f"OpenAI OAuth request failed with HTTP {exc.code}{detail}."
+        ) from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"OpenAI OAuth request failed: {type(exc).__name__}.") from exc
     if not isinstance(payload, dict):
