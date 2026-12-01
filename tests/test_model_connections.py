@@ -251,7 +251,7 @@ def test_gateway_http_authenticates_and_proxies_deepseek_non_stream(monkeypatch)
         assert captured["headers"]["Authorization"] == "Bearer upstream-secret"
         assert captured["payload"]["model"] == DEFAULT_MODELS[0]
         assert usage_events[0]["status"] == "success"
-        assert usage_events[0]["total_tokens"] if "total_tokens" in usage_events[0] else usage_events[0]["usage"]["total_tokens"] == 10
+        assert usage_events[0]["usage"]["total_tokens"] == 10
         client.close()
     finally:
         server.shutdown()
