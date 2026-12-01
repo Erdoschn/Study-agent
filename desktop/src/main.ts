@@ -617,16 +617,18 @@ process.on("unhandledRejection", (reason) => {
   console.error("[startup] unhandled rejection:", reason);
 });
 
-// Electron needs the default userData directory to exist before it can
-// create its single-instance lock file. Keep app metadata changes inside
-// whenReady: moving setName/setAppUserModelId before Electron initialization
-// can terminate startup on some Windows installations.
+// Resolve and prepare the final userData path before acquiring the lock.
+// Changing the app name after the lock is acquired changes Electron's derived
+// userData path, leaving the lock and runtime data in different directories.
 console.log("[startup] preparing single-instance lock directory");
 let userDataPath = "";
 let userDataDirectoryError: unknown = null;
 try {
-  userDataPath = app.getPath("userData");
-  console.log("[startup] default userData path:", userDataPath);
+  const configuredUserDataPath = process.env.STUDY_AGENT_USER_DATA_DIR?.trim();
+  userDataPath = configuredUserDataPath
+    ? path.resolve(configuredUserDataPath)
+    : path.join(app.getPath("appData"), "Study Agent");
+  app.setPath("userData", userDataPath);
   mkdirSync(userDataPath, { recursive: true });
   console.log("[startup] userData directory ready:", userDataPath);
 } catch (error) {
@@ -659,7 +661,6 @@ if (!gotLock) {
   void app.whenReady().then(async () => {
     console.log("[startup] app.whenReady resolved");
     try {
-      app.setName("Study Agent");
       app.setAppUserModelId(APP_ID);
       await ensureUserDirectories();
       console.log("[startup] user directories ready:", app.getPath("userData"));
