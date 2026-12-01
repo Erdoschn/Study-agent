@@ -905,7 +905,10 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
         if path == "/v1/models":
-            model_ids = list(getattr(self.server, "available_model_ids", [MODEL_ID]))
+            web_model_enabled = bool(getattr(self.server, "web_model_enabled", True))
+            model_ids = list(
+                getattr(self.server, "available_model_ids", [MODEL_ID] if web_model_enabled else [])
+            )
             api_config = getattr(self.server, "api_backend_config", {})
             providers = api_config.get("providers", {}) if isinstance(api_config, dict) else {}
             models = api_config.get("models", {}) if isinstance(api_config, dict) else {}
