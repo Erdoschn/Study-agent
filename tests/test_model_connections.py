@@ -426,3 +426,11 @@ def test_gateway_http_preserves_deepseek_sse_and_usage_chunk(monkeypatch):
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+def test_observability_settings_loader_returns_gateway_usage_defaults():
+    from config.loader import load_observability_settings
+
+    settings = load_observability_settings()
+    assert settings["enabled"] is True
+    assert settings["path"] == "data/token_usage.jsonl"
