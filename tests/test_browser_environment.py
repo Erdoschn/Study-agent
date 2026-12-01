@@ -10,6 +10,7 @@ import pytest
 from core.browser_environment import write_browser_environment_report
 from core.web_model import BrowserModel
 from core import web_model as web_model_module
+from core.browser_automation_config import load_browser_automation_config
 
 
 def test_environment_report_persists_local_installation_id_and_redacts_paths(tmp_path):
@@ -101,3 +102,9 @@ def test_browser_model_diagnostics_can_be_disabled(monkeypatch):
 def test_browser_model_rejects_non_boolean_diagnostics_setting():
     with pytest.raises(ValueError, match="diagnostics_enabled"):
         BrowserModel(environment_config={"diagnostics_enabled": "false"})
+
+
+
+def test_browser_startup_prewarm_is_disabled_by_default():
+    config = load_browser_automation_config()
+    assert config["prewarm_on_startup"] is False
