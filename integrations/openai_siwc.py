@@ -26,9 +26,14 @@ from .credential_store import CredentialStore, CredentialStoreError
 
 
 OPENID_CONFIGURATION_URL = "https://auth.openai.com/.well-known/openid-configuration"
+AUTHORIZATION_ENDPOINT = "https://auth.openai.com/api/accounts/authorize"
+TOKEN_ENDPOINT = "https://auth.openai.com/api/accounts/oauth/token"
+ISSUER = "https://auth.openai.com"
 RESOURCE = "https://api.openai.com/v1"
 AUTHORIZATION_CLIENT_ID = "dynamic_agent_client"
 CREDENTIAL_NAME = "openai_siwc_account"
+REGISTRATION_NAME = "openai_siwc_registration"
+PENDING_CLIENT_ID_NAME = "openai_siwc_pending_client_id"
 HOST_ID_NAME = "openai_siwc_host_id"
 REQUIRED_SCOPES = {
     "openid",
@@ -99,10 +104,18 @@ class ChatGPTCredentialManager:
     def account(self) -> dict[str, Any] | None:
         return self.store.get_json(CREDENTIAL_NAME)
 
+    def registration(self) -> dict[str, Any] | None:
+        return self.store.get_json(REGISTRATION_NAME)
+
     def status(self) -> dict[str, Any]:
         account = self.account()
+        registration = self.registration()
         if not account:
-            return {"connected": False}
+            return {
+                "connected": False,
+                "registered": bool(registration),
+                "email": (registration or {}).get("email"),
+            }
         scopes = set(account.get("scopes", []))
         return {
             "connected": True,
@@ -118,23 +131,28 @@ class ChatGPTCredentialManager:
     def connect(self, *, timeout_seconds: int = 300) -> dict[str, Any]:
         """Open the system browser, handle the loopback callback, validate and save."""
         account = self.account()
+        registration = self.registration()
+        pending_client_id = self.store.get_secret(PENDING_CLIENT_ID_NAME)
         discovery = self._openid_configuration()
-        authorization_endpoint = discovery.get("authorization_endpoint")
-        token_endpoint = discovery.get("token_endpoint")
         issuer = discovery.get("issuer")
-        if not all(isinstance(item, str) and item.startswith("https://") for item in (
-            authorization_endpoint, token_endpoint, issuer
-        )):
-            raise RuntimeError("OpenAI OIDC discovery returned incomplete endpoints.")
+        if issuer != ISSUER:
+            raise RuntimeError("OpenAI OIDC discovery returned an unexpected issuer.")
+        authorization_endpoint = AUTHORIZATION_ENDPOINT
+        token_endpoint = TOKEN_ENDPOINT
 
         state = secrets.token_urlsafe(32)
         nonce = secrets.token_urlsafe(32)
         verifier = _b64url(secrets.token_bytes(48))
         challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
         host_id = self._host_id()
-        is_new_registration = not account
+        is_new_registration = not (account or registration or pending_client_id)
         requested_client_id = (
-            AUTHORIZATION_CLIENT_ID if is_new_registration else str(account["client_id"])
+            AUTHORIZATION_CLIENT_ID
+            if is_new_registration
+            else str(
+                (account or registration or {}).get("client_id")
+                or pending_client_id
+            )
         )
         callback_result: dict[str, str] = {}
 
@@ -181,10 +199,11 @@ class ChatGPTCredentialManager:
         if is_new_registration:
             params["agent_name_hint"] = "Study Agent"
         else:
-            if account.get("id_token"):
+            if account and account.get("id_token"):
                 params["id_token_hint"] = str(account["id_token"])
-            if account.get("email"):
-                params["login_hint"] = str(account["email"])
+            email_hint = (account or registration or {}).get("email")
+            if email_hint:
+                params["login_hint"] = str(email_hint)
         authorization_url = authorization_endpoint + "?" + urllib.parse.urlencode(params)
         try:
             if not webbrowser.open(authorization_url):
@@ -213,6 +232,11 @@ class ChatGPTCredentialManager:
         if not is_new_registration and issued_client_id != requested_client_id:
             raise RuntimeError("OpenAI callback changed the existing client registration.")
 
+        if is_new_registration:
+            # Retain the issued ID immediately so an expired/invalid one-time code
+            # can be retried without registering a duplicate client.
+            self.store.set_secret(PENDING_CLIENT_ID_NAME, issued_client_id)
+
         tokens = _post_form(token_endpoint, {
             "grant_type": "authorization_code",
             "client_id": issued_client_id,
@@ -228,6 +252,7 @@ class ChatGPTCredentialManager:
             nonce=nonce,
             host_id=host_id,
             previous=account,
+            previous_registration=registration,
         )
 
     def _validate_and_save(
@@ -239,6 +264,7 @@ class ChatGPTCredentialManager:
         nonce: str,
         host_id: str,
         previous: dict[str, Any] | None,
+        previous_registration: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         access_token = tokens.get("access_token")
         refresh_token = tokens.get("refresh_token") or (previous or {}).get("refresh_token")
@@ -278,7 +304,8 @@ class ChatGPTCredentialManager:
         subject = str(claims.get("sub", ""))
         if not subject:
             raise RuntimeError("OpenAI ID token has no subject.")
-        if previous and str(previous.get("subject")) != subject:
+        expected_subject = (previous or previous_registration or {}).get("subject")
+        if expected_subject and str(expected_subject) != subject:
             raise RuntimeError("The newly authorized ChatGPT account does not match the selected account.")
 
         now = int(time.time())
@@ -294,10 +321,22 @@ class ChatGPTCredentialManager:
             "refresh_token": refresh_token,
             "token_type": tokens.get("token_type", "Bearer"),
             "expires_at": now + max(60, expires_in),
+            "earliest_refresh_at": (
+                int(tokens["earliest_refresh_at"])
+                if isinstance(tokens.get("earliest_refresh_at"), (int, float))
+                and not isinstance(tokens.get("earliest_refresh_at"), bool)
+                else None
+            ),
             "scopes": sorted(scopes),
             "saved_at": now,
         }
         self.store.set_json(CREDENTIAL_NAME, credential)
+        self.store.set_json(REGISTRATION_NAME, {
+            "client_id": client_id,
+            "subject": subject,
+            "email": claims.get("email"),
+        })
+        self.store.delete_secret(PENDING_CLIENT_ID_NAME)
         return self.status()
 
     def access_token(self, *, refresh_margin_seconds: int = 120) -> str:
@@ -308,7 +347,17 @@ class ChatGPTCredentialManager:
             scopes = set(account.get("scopes", []))
             if "chatgpt.tokens.use.direct" not in scopes:
                 raise RuntimeError("The saved ChatGPT connection does not grant plan usage.")
-            if int(account.get("expires_at", 0)) <= int(time.time()) + refresh_margin_seconds:
+            now = int(time.time())
+            expires_at = int(account.get("expires_at", 0))
+            earliest_refresh_at = account.get("earliest_refresh_at")
+            earliest_refresh_at = (
+                int(earliest_refresh_at)
+                if isinstance(earliest_refresh_at, (int, float))
+                and not isinstance(earliest_refresh_at, bool)
+                else 0
+            )
+            refresh_at = max(expires_at - refresh_margin_seconds, earliest_refresh_at)
+            if now >= min(refresh_at, expires_at):
                 account = self._refresh(account)
             token = account.get("access_token")
             if not isinstance(token, str) or not token:
@@ -316,10 +365,7 @@ class ChatGPTCredentialManager:
             return token
 
     def _refresh(self, account: dict[str, Any]) -> dict[str, Any]:
-        discovery = self._openid_configuration()
-        endpoint = discovery.get("token_endpoint")
-        if not isinstance(endpoint, str):
-            raise RuntimeError("OpenAI OIDC token endpoint is unavailable.")
+        endpoint = TOKEN_ENDPOINT
         refresh_token = account.get("refresh_token")
         if not isinstance(refresh_token, str) or not refresh_token:
             raise RuntimeError("ChatGPT session cannot be refreshed; sign in again.")
@@ -341,6 +387,12 @@ class ChatGPTCredentialManager:
         updated["refresh_token"] = tokens.get("refresh_token") or refresh_token
         updated["id_token"] = tokens.get("id_token") or account.get("id_token")
         updated["expires_at"] = now + max(60, int(tokens.get("expires_in", 3600)))
+        updated["earliest_refresh_at"] = (
+            int(tokens["earliest_refresh_at"])
+            if isinstance(tokens.get("earliest_refresh_at"), (int, float))
+            and not isinstance(tokens.get("earliest_refresh_at"), bool)
+            else account.get("earliest_refresh_at")
+        )
         updated["saved_at"] = now
         if tokens.get("scope"):
             scopes = set(str(tokens["scope"]).split())
