@@ -540,6 +540,21 @@ only when paid-model use is explicitly intended.
 
 即使已配置 API Key，也应优先把服务保持在本机回环地址；远程访问应置于经过认证且启用 TLS 的可信代理之后。API Key 认证不能替代 TLS，也不要把 Key 放进 URL、日志或公开页面。
 
+## Desktop application (Electron + React + TypeScript)
+
+The Windows desktop client lives in `desktop/`. It reuses the existing Python Agent API and runs it as a managed local sidecar. See [desktop build and run instructions](desktop/README.md).
+
+Development:
+- Create and activate a Python virtual environment, then install `requirements.txt`.
+- Install `desktop/requirements-build.txt` if you also plan to package the Python sidecar.
+- Run `npm install` and `npm start` from `desktop/`.
+
+Windows installer:
+- Run `npm run make:win` from `desktop/`. This builds the Python backend with PyInstaller and then creates the Electron installer with Electron Forge.
+- User Provider credentials and runtime data are stored outside the installation directory in the per-user application data folder.
+
+The desktop Renderer has no Node.js integration. It uses a narrow Preload/IPC bridge; the Python API key is generated per run and kept in the Electron main process. The desktop runtime defaults to API-only mode.
+
 ## Unified API / Web UI / Open WebUI
 
 推荐使用统一入口：

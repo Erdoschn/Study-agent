@@ -21,6 +21,14 @@ from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_ROOT = ROOT / "web"
+def configured_data_root() -> Path:
+    """Resolve the shared runtime data root from the desktop or CLI environment."""
+    return Path(
+        os.environ.get("STUDY_AGENT_DATA_DIR", str(ROOT / "data"))
+    ).expanduser()
+
+
+DATA_ROOT = configured_data_root()
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -252,7 +260,7 @@ def build_web_agent(config: dict[str, Any]) -> StudyAgent:
     agent = _build_agent(
         isolated,
         allow_paid=False,
-        knowledge_graph_path=ROOT / "data" / "knowledge_graph.sqlite3",
+        knowledge_graph_path=DATA_ROOT / "knowledge_graph.sqlite3",
         configure_registry=configure_registry,
         before_agent=capture_components,
     )
@@ -500,7 +508,7 @@ def build_profile_agent(
     template_agent: StudyAgent,
     username: str,
     *,
-    data_root: str | Path = ROOT / "data",
+    data_root: str | Path = DATA_ROOT,
     max_profiles: int = 256,
 ) -> StudyAgent:
     """Give one user/model pair isolated mutable Agent state and graph storage."""
@@ -1369,7 +1377,7 @@ def main() -> None:
     server.agent_init_lock = threading.Lock()
     server.user_agents = {}
     server.user_agents_lock = threading.RLock()
-    server.data_root = ROOT / "data"
+    server.data_root = DATA_ROOT
     server.max_user_profiles = _configured_max_user_profiles()
     server.available_model_ids = (
         ([MODEL_ID] if web_model_enabled else [])

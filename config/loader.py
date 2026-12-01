@@ -1,4 +1,5 @@
 import json
+import os
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -10,10 +11,17 @@ from core.browser_automation_config import (
 )
 
 
-CONFIG_PATH = (
-    Path(__file__).resolve().parent
-    / "providers.json"
-)
+DEFAULT_CONFIG_DIR = Path(__file__).resolve().parent
+CONFIG_DIR = Path(os.environ.get("STUDY_AGENT_CONFIG_DIR", str(DEFAULT_CONFIG_DIR))).expanduser()
+def configured_config_path() -> Path:
+    """Resolve the provider secrets file from the per-user config directory."""
+    config_dir = Path(
+        os.environ.get("STUDY_AGENT_CONFIG_DIR", str(DEFAULT_CONFIG_DIR))
+    ).expanduser()
+    return config_dir / "providers.json"
+
+
+CONFIG_PATH = configured_config_path()
 
 MODEL_PROFILES_PATH = (
     Path(__file__).resolve().parent
