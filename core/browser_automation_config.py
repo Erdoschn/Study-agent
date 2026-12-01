@@ -42,6 +42,9 @@ def load_browser_automation_config(
         if section in value and not isinstance(value[section], dict):
             raise ValueError(f"browser_automation.json 的 {section} 必须是对象。")
     value.setdefault("schema_version", 1)
+    value.setdefault("prewarm_on_startup", False)
+    if not isinstance(value["prewarm_on_startup"], bool):
+        raise ValueError("browser_automation.prewarm_on_startup 必须是布尔值。")
     value.setdefault("timing", {})
     value.setdefault("ui", {})
 
