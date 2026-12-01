@@ -334,9 +334,12 @@ class DeepSeekGateway:
 
 
 def _credentials() -> tuple[str | None, str | None]:
-    store = CredentialStore()
-    upstream = os.getenv("DEEPSEEK_API_KEY", "").strip() or store.get_secret(DEEPSEEK_KEY_NAME)
-    gateway = os.getenv("STUDY_AGENT_GATEWAY_API_KEY", "").strip() or store.get_secret(GATEWAY_KEY_NAME)
+    upstream = os.getenv("DEEPSEEK_API_KEY", "").strip() or None
+    gateway = os.getenv("STUDY_AGENT_GATEWAY_API_KEY", "").strip() or None
+    if not upstream or not gateway:
+        store = CredentialStore()
+        upstream = upstream or store.get_secret(DEEPSEEK_KEY_NAME)
+        gateway = gateway or store.get_secret(GATEWAY_KEY_NAME)
     return upstream, gateway
 
 
