@@ -21,8 +21,13 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+SRC_ROOT = ROOT / "src"
+# Mirror main.py: the application package lives under src/, while config/core
+# are rooted at the repository top level. Both paths must be importable when
+# this script is launched directly as "python scripts/check_sail_model.py".
+for import_root in (ROOT, SRC_ROOT):
+    if str(import_root) not in sys.path:
+        sys.path.insert(0, str(import_root))
 
 from config.loader import load_config  # noqa: E402
 from core.model_factory import ModelClientFactory  # noqa: E402
