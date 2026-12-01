@@ -367,15 +367,35 @@ class ChatGPTCredentialManager:
         account = self.account()
         if not account:
             return
-        discovery = self._openid_configuration()
-        endpoint = discovery.get("revocation_endpoint")
-        if isinstance(endpoint, str) and account.get("refresh_token"):
-            _post_form(endpoint, {
-                "token": str(account["refresh_token"]),
-                "token_type_hint": "refresh_token",
-                "client_id": str(account["client_id"]),
-            })
-        self.store.delete_secret(CREDENTIAL_NAME)
+        revocation_error = None
+        try:
+            discovery = self._openid_configuration()
+            endpoint = discovery.get("revocation_endpoint")
+            if isinstance(endpoint, str) and account.get("refresh_token"):
+                request = urllib.request.Request(
+                    endpoint,
+                    data=urllib.parse.urlencode({
+                        "token": str(account["refresh_token"]),
+                        "token_type_hint": "refresh_token",
+                        "client_id": str(account["client_id"]),
+                    }).encode("ascii"),
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    method="POST",
+                )
+                # The documented revocation endpoint returns an empty HTTP 200 body.
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    if response.status != 200:
+                        raise RuntimeError(f"HTTP {response.status}")
+        except Exception as exc:
+            revocation_error = type(exc).__name__
+        finally:
+            # Always remove local credentials, even when remote revocation cannot be confirmed.
+            self.store.delete_secret(CREDENTIAL_NAME)
+        if revocation_error:
+            raise RuntimeError(
+                "Local ChatGPT credentials were cleared, but remote session revocation "
+                f"was not confirmed ({revocation_error}). You can disconnect the app in ChatGPT Settings."
+            )
 
 
 class OpenAISiwcClient:
