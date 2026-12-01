@@ -171,11 +171,17 @@ class DeepSeekGateway:
 
             def _local_request_ok(self) -> bool:
                 host_header = self.headers.get("Host", "")
-                parsed_host = urlsplit("//" + host_header)
+                try:
+                    parsed_host = urlsplit("//" + host_header)
+                    host_port = parsed_host.port
+                except ValueError:
+                    self._send_json(400, {"error": {"message": "Invalid Host header."}})
+                    return False
                 if not is_loopback_host(parsed_host.hostname or ""):
                     self._send_json(403, {"error": {"message": "Loopback requests only."}})
                     return False
-                if parsed_host.port not in (None, gateway.port):
+                expected_port = getattr(gateway, "bound_port", gateway.port)
+                if host_port not in (None, expected_port):
                     self._send_json(403, {"error": {"message": "Invalid local Host header."}})
                     return False
                 origin = self.headers.get("Origin")
@@ -322,6 +328,7 @@ class DeepSeekGateway:
                 self._send_json(405, {"error": {"message": "CORS is not enabled on this local gateway."}})
 
         server = ThreadingHTTPServer((self.host, self.port), Handler)
+        gateway.bound_port = server.server_port
         server.daemon_threads = True
         return server
 
