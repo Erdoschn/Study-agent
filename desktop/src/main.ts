@@ -188,9 +188,9 @@ async function startBackend(): Promise<void> {
       windowsHide: true
     });
     backendProcess = child;
-    let spawnError: Error | null = null;
+    const spawnState: { error: Error | null } = { error: null };
     child.once("error", (error) => {
-      spawnError = error;
+      spawnState.error = error;
       appendBackendLog("\n[desktop] backend spawn error: " + error.message + "\n");
     });
     child.stdout?.on("data", appendBackendLog);
@@ -212,8 +212,8 @@ async function startBackend(): Promise<void> {
     let lastError = "后端尚未就绪";
     try {
       while (Date.now() < deadline) {
-        if (spawnError) {
-          throw new Error("无法启动 Python 后端：" + spawnError.message);
+        if (spawnState.error) {
+          throw new Error("无法启动 Python 后端：" + spawnState.error.message);
         }
         if (child.exitCode !== null) {
           throw new Error("Python 后端提前退出。请检查日志：" + logFile);
@@ -469,7 +469,7 @@ function buildMenu(): void {
         { role: "zoomOut" },
         { type: "separator" },
         { role: "togglefullscreen" },
-        ...(app.isPackaged ? [] : [{ role: "toggledevtools" as const }])
+        ...(app.isPackaged ? [] : [{ role: "toggleDevTools" as const }])
       ]
     },
     {
