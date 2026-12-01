@@ -162,3 +162,98 @@ def test_siwc_rejects_streams_that_never_complete(monkeypatch):
     client = OpenAISiwcClient(model="account-model")
     with pytest.raises(RuntimeError, match="response.completed"):
         client.generate("system", "user")
+
+
+def test_gateway_http_authenticates_and_proxies_deepseek_non_stream(monkeypatch):
+    import http.client
+    import threading
+
+    from integrations import deepseek_gateway
+
+    upstream_payload = {
+        "id": "chatcmpl-test",
+        "choices": [{
+            "index": 0,
+            "message": {"role": "assistant", "content": "gateway works"},
+            "finish_reason": "stop",
+        }],
+        "usage": {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10},
+    }
+    upstream_body = json.dumps(upstream_payload).encode("utf-8")
+    captured = {}
+    usage_events = []
+
+    class FakeUpstream:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, _limit=-1):
+            return upstream_body
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["headers"] = dict(request.header_items())
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return FakeUpstream()
+
+    monkeypatch.setattr(deepseek_gateway.urllib.request, "urlopen", fake_urlopen)
+    recorder = SimpleNamespace(record=lambda **kwargs: usage_events.append(kwargs))
+    gateway = DeepSeekGateway(
+        port=0,
+        upstream_api_key="upstream-secret",
+        gateway_api_key="local-secret",
+        usage_recorder=recorder,
+    )
+    server = gateway.make_server()
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+        client.request("GET", "/v1/models")
+        response = client.getresponse()
+        assert response.status == 401
+        response.read()
+
+        client.request(
+            "GET",
+            "/v1/models",
+            headers={"Authorization": "Bearer local-secret"},
+        )
+        response = client.getresponse()
+        assert response.status == 200
+        model_catalog = json.loads(response.read().decode("utf-8"))
+        assert [item["id"] for item in model_catalog["data"]] == list(DEFAULT_MODELS)
+
+        request_payload = {
+            "model": DEFAULT_MODELS[0],
+            "messages": [{"role": "user", "content": "hello"}],
+            "stream": False,
+        }
+        client.request(
+            "POST",
+            "/v1/chat/completions",
+            body=json.dumps(request_payload).encode("utf-8"),
+            headers={
+                "Authorization": "Bearer local-secret",
+                "Content-Type": "application/json",
+            },
+        )
+        response = client.getresponse()
+        assert response.status == 200
+        assert json.loads(response.read().decode("utf-8")) == upstream_payload
+        assert captured["url"] == "https://api.deepseek.com/chat/completions"
+        assert captured["headers"]["Authorization"] == "Bearer upstream-secret"
+        assert captured["payload"]["model"] == DEFAULT_MODELS[0]
+        assert usage_events[0]["status"] == "success"
+        assert usage_events[0]["total_tokens"] if "total_tokens" in usage_events[0] else usage_events[0]["usage"]["total_tokens"] == 10
+        client.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
