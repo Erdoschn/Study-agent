@@ -25,10 +25,22 @@ class CredentialStore:
                 ) from exc
             try:
                 selected = keyring.get_keyring()
-                if float(getattr(selected, "priority", 0)) <= 0:
+                backend_type = type(selected)
+                backend_module = backend_type.__module__.casefold()
+                backend_name = backend_type.__name__.casefold()
+                known_os_backend = (
+                    "winvaultkeyring" in backend_name
+                    or "keyring.backends.windows" in backend_module
+                    or "keychain" in backend_name
+                    or "keyring.backends.macos" in backend_module
+                    or "keyring.backends.secretservice" in backend_module
+                    or "kwallet" in backend_module
+                )
+                if float(getattr(selected, "priority", 0)) <= 0 or not known_os_backend:
                     raise CredentialStoreError(
-                        "No secure OS credential backend is configured. "
-                        "Configure Windows Credential Manager / macOS Keychain / Secret Service."
+                        "No supported secure OS credential backend is configured. "
+                        "Use Windows Credential Manager, macOS Keychain, KDE Wallet, or Secret Service. "
+                        "Plaintext and fallback keyring backends are not accepted."
                     )
             except CredentialStoreError:
                 raise
