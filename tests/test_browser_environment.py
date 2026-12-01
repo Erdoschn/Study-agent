@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.browser_environment import write_browser_environment_report
+from core.browser_automation_config import load_browser_automation_config
 from core.web_model import BrowserModel
 from core import web_model as web_model_module
 
@@ -37,7 +39,9 @@ def test_environment_report_persists_local_installation_id_and_redacts_paths(tmp
     assert "private/path" not in serialized
     assert "must-not-leak" not in serialized
     assert "cookie" not in serialized.casefold()
-    assert report_path.stat().st_mode & 0o077 == 0
+    # POSIX permission bits are not a reliable ACL check on Windows.
+    if os.name != "nt":
+        assert report_path.stat().st_mode & 0o077 == 0
 
 
 def test_settings_signature_matches_for_same_settings_but_runtime_signature_is_separate(tmp_path):
@@ -101,3 +105,9 @@ def test_browser_model_diagnostics_can_be_disabled(monkeypatch):
 def test_browser_model_rejects_non_boolean_diagnostics_setting():
     with pytest.raises(ValueError, match="diagnostics_enabled"):
         BrowserModel(environment_config={"diagnostics_enabled": "false"})
+
+
+
+def test_browser_startup_prewarm_is_disabled_by_default():
+    config = load_browser_automation_config()
+    assert config["prewarm_on_startup"] is False
