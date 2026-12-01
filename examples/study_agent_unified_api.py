@@ -59,6 +59,18 @@ MAX_REQUEST_BODY_BYTES = MAX_UPLOAD_TOTAL_BYTES + 8 * 1024 * 1024
 _RUN_LOCK = threading.Lock()
 
 
+def is_web_model_enabled(config: dict[str, Any]) -> bool:
+    """Return whether the browser-backed DeepSeek Web model should be started.
+
+    API-only mode is the default. The environment variable, when present,
+    overrides the local config setting.
+    """
+    override = os.getenv("STUDY_AGENT_WEB_MODEL_ENABLED")
+    if override is not None:
+        return override.strip().casefold() in {"1", "true", "yes", "on"}
+    return config.get("web_model_enabled", False) is True
+
+
 def _allowed_browser_origin(origin: str) -> bool:
     """Accept only this API's loopback UI origin; non-browser clients omit Origin."""
     return is_allowed_local_browser_origin(origin, PORT)
@@ -392,7 +404,7 @@ def refresh_server_model_catalog(server, *, timeout: float = 5.0) -> dict[str, A
             name: build_single_model_config(refreshed, name)
             for name in sorted(refreshed.get("models", {}))
         }
-        available = [MODEL_ID]
+        available = [MODEL_ID] if getattr(server, "web_model_enabled", True) else []
         if getattr(server, "api_model_available", False):
             available.append(API_MODEL_ID)
         available.extend(sorted(single_configs))
@@ -871,8 +883,18 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": {"message": "Unauthorized", "type": "authentication_error"}}, 401)
             return
         if path in {"/health", "/v1/health"}:
-            model_ids = list(getattr(self.server, "available_model_ids", [MODEL_ID]))
-            self._json({"status": "ok", "model": MODEL_ID, "models": model_ids, "backend": "unified", "agent": "StudyAgent"})
+            web_model_enabled = bool(getattr(self.server, "web_model_enabled", True))
+            model_ids = list(
+                getattr(self.server, "available_model_ids", [MODEL_ID] if web_model_enabled else [])
+            )
+            self._json({
+                "status": "ok",
+                "model": MODEL_ID if web_model_enabled else API_MODEL_ID,
+                "models": model_ids,
+                "web_model_enabled": web_model_enabled,
+                "backend": "unified",
+                "agent": "StudyAgent",
+            })
             return
         if path == "/v1/models":
             model_ids = list(getattr(self.server, "available_model_ids", [MODEL_ID]))
@@ -948,7 +970,17 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("messages 必须是数组")
             if len(messages) > MAX_CHAT_MESSAGES:
                 raise ValueError(f"messages 数量超过 {MAX_CHAT_MESSAGES} 条。")
-            model_id = str(request.get("model", MODEL_ID) or MODEL_ID).strip()
+            web_model_enabled = bool(getattr(self.server, "web_model_enabled", True))
+            default_model_id = MODEL_ID if web_model_enabled else API_MODEL_ID
+            model_id = str(request.get("model", default_model_id) or default_model_id).strip()
+            if model_id == MODEL_ID and not web_model_enabled:
+                raise ValueError(
+                    "Web Model 当前已禁用。请在请求中指定 /v1/models 返回的 API Model。"
+                )
+            if model_id == API_MODEL_ID and not getattr(self.server, "api_model_available", False):
+                raise ValueError(
+                    "当前没有预配置的自动路由模型；请指定 /v1/models 返回的具体 API Model。"
+                )
             # Do not treat the asynchronously refreshed /v1/models catalogue as
             # an execution whitelist. The frontend-selected model is resolved
             # against local provider/model configuration and instantiated lazily.
@@ -1292,22 +1324,31 @@ def main() -> None:
     # This unified entrypoint must preserve the legacy API route's model discovery.
     config = load_config()
     setup_debug(config)
-    web_agent = build_web_agent(config)
+    web_model_enabled = is_web_model_enabled(config)
+    web_agent = build_web_agent(config) if web_model_enabled else None
     api_config = build_api_backend_config(config)
     api_agent = build_api_agent(api_config)
     server = Server((HOST, PORT), Handler)
-    server.agent = web_agent
+    server.web_model_enabled = web_model_enabled
+    # Keep the legacy shared agent handle usable in API-only mode.
+    server.agent = web_agent if web_agent is not None else api_agent
     server.api_backend_config = api_config
     server.base_api_backend_config = api_config
     server.model_catalog_lock = threading.RLock()
     server.model_catalog_refresh_lock = threading.Lock()
     server.model_catalog_status = {}
     server.api_model_available = bool(api_config.get("models"))
-    server.agents = {MODEL_ID: web_agent, API_MODEL_ID: api_agent}
-    server.model_factories = {
-        MODEL_ID: getattr(web_agent, "_web_model_factory", None),
-        API_MODEL_ID: getattr(getattr(api_agent, "reasoner", None), "model_factory", None),
-    }
+    server.agents = (
+        {MODEL_ID: web_agent} if web_agent is not None else {}
+    )
+    server.agents[API_MODEL_ID] = api_agent
+    server.model_factories = (
+        {MODEL_ID: getattr(web_agent, "_web_model_factory", None)}
+        if web_agent is not None else {}
+    )
+    server.model_factories[API_MODEL_ID] = getattr(
+        getattr(api_agent, "reasoner", None), "model_factory", None
+    )
     # Keep startup light: per-model agents are constructed lazily on first use.
     # Each model still receives an isolated config, preventing silent provider fallback.
     server.single_model_configs = {
@@ -1319,9 +1360,11 @@ def main() -> None:
     server.user_agents_lock = threading.RLock()
     server.data_root = ROOT / "data"
     server.max_user_profiles = _configured_max_user_profiles()
-    server.available_model_ids = [MODEL_ID] + (
-        [API_MODEL_ID] if server.api_model_available else []
-    ) + sorted(server.single_model_configs)
+    server.available_model_ids = (
+        ([MODEL_ID] if web_model_enabled else [])
+        + ([API_MODEL_ID] if server.api_model_available else [])
+        + sorted(server.single_model_configs)
+    )
     server.hkust_model_ids = [
         str(name) for name, model in config.get("models", {}).items()
         if isinstance(model, dict) and is_hkust_model_id(str(name), config)
@@ -1344,18 +1387,21 @@ def main() -> None:
             debug.log("StudyAgentUnifiedAPI", f"CAPABILITY PREWARM FAILED → {type(exc).__name__}")
     threading.Thread(target=refresh_capabilities, name="model-capability-prewarm", daemon=True).start()
 
-    browser_prewarmed = _prewarm_browser_model(web_agent)
+    browser_prewarmed = _prewarm_browser_model(web_agent) if web_agent is not None else False
     print(f"Study Agent Unified API listening on http://{HOST}:{PORT}")
     print(f"OpenAI endpoint: http://{HOST}:{PORT}/v1")
     print(f"Web UI: http://{HOST}:{PORT}/")
     print("Models: " + ", ".join(server.available_model_ids))
     print("Agent: StudyAgent")
-    print("Web Model backend: visible local browser -> DeepSeek Web")
+    print(f"Web Model: {'enabled' if web_model_enabled else 'disabled (API-only mode)'}")
     print(f"API Model backend: {len(api_config.get('models', {}))} configured model(s)")
-    if browser_prewarmed:
-        print("DeepSeek browser: .study-agent-browser 已启动，可提前登录。")
+    if web_model_enabled:
+        if browser_prewarmed:
+            print("DeepSeek browser: .study-agent-browser 已启动，可提前登录。")
+        else:
+            print("DeepSeek browser: 预热失败，首次任务时会重试。")
     else:
-        print("DeepSeek browser: 预热失败，首次任务时会重试。")
+        print("DeepSeek browser: startup and prewarming skipped.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
