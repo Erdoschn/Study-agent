@@ -434,3 +434,38 @@ def test_observability_settings_loader_returns_gateway_usage_defaults():
     settings = load_observability_settings()
     assert settings["enabled"] is True
     assert settings["path"] == "data/token_usage.jsonl"
+
+
+
+def test_siwc_oauth_error_exposes_safe_error_code_and_redacts_secrets(monkeypatch):
+    import io
+    import urllib.error
+
+    from integrations.openai_siwc import _post_form
+
+    response_body = json.dumps({
+        "error": "invalid_grant",
+        "error_description": "Code authorization_code=one-time-secret is expired",
+        "access_token": "must-not-appear",
+    }).encode("utf-8")
+    error = urllib.error.HTTPError(
+        "https://auth.openai.com/api/accounts/oauth/token",
+        400,
+        "Bad Request",
+        {},
+        io.BytesIO(response_body),
+    )
+    monkeypatch.setattr(
+        "integrations.openai_siwc.urllib.request.urlopen",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(error),
+    )
+
+    with pytest.raises(RuntimeError) as raised:
+        _post_form("https://auth.openai.com/api/accounts/oauth/token", {"grant_type": "authorization_code"})
+
+    message = str(raised.value)
+    assert "HTTP 400" in message
+    assert "invalid_grant" in message
+    assert "[redacted]" in message
+    assert "one-time-secret" not in message
+    assert "must-not-appear" not in message
