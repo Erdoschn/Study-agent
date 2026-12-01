@@ -77,11 +77,11 @@ def _post_form(url: str, values: dict[str, str], timeout: int = 30) -> dict[str,
             description = error_payload.get("error_description")
             if isinstance(description, str):
                 description = re.sub(
-                    r"(?i)\\b(access_token|refresh_token|id_token|client_secret|code_verifier|authorization_code)\\b\\s*[:=]\\s*[^\\s,;]+",
-                    r"\\1=[redacted]",
+                    r"(?i)\b(access_token|refresh_token|id_token|client_secret|code_verifier|authorization_code)\b\s*[:=]\s*[^\s,;]+",
+                    r"\1=[redacted]",
                     description,
                 )
-                description = re.sub(r"\\b[A-Za-z0-9_-]{48,}\\b", "[redacted]", description)
+                description = re.sub(r"\b[A-Za-z0-9_-]{48,}\b", "[redacted]", description)
                 description = " ".join(description.split())[:240]
                 if description:
                     detail_parts.append(description)
