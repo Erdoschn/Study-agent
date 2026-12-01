@@ -351,3 +351,78 @@ def test_siwc_disconnect_clears_tokens_but_retains_client_registration(monkeypat
     assert "token=renewable-token" in captured["body"]
     assert store.get_json(openai_siwc.CREDENTIAL_NAME) is None
     assert store.get_json(openai_siwc.REGISTRATION_NAME) == registration
+
+
+def test_gateway_http_preserves_deepseek_sse_and_usage_chunk(monkeypatch):
+    import http.client
+    import threading
+
+    from integrations import deepseek_gateway
+
+    stream_lines = [
+        b'data: {"id":"chatcmpl-test","choices":[{"index":0,"delta":{"content":"hello"},"finish_reason":null}]}\n\n',
+        b'data: {"id":"chatcmpl-test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":1,"total_tokens":5}}\n\n',
+        b'data: [DONE]\n\n',
+    ]
+    captured = {}
+    usage_events = []
+
+    class FakeUpstream:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def __iter__(self):
+            return iter(stream_lines)
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        captured["headers"] = dict(request.header_items())
+        return FakeUpstream()
+
+    monkeypatch.setattr(deepseek_gateway.urllib.request, "urlopen", fake_urlopen)
+    recorder = SimpleNamespace(record=lambda **kwargs: usage_events.append(kwargs))
+    gateway = DeepSeekGateway(
+        port=0,
+        upstream_api_key="upstream-secret",
+        gateway_api_key="local-secret",
+        usage_recorder=recorder,
+    )
+    server = gateway.make_server()
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+        request_payload = {
+            "model": DEFAULT_MODELS[0],
+            "messages": [{"role": "user", "content": "hello"}],
+            "stream": True,
+        }
+        client.request(
+            "POST",
+            "/v1/chat/completions",
+            body=json.dumps(request_payload).encode("utf-8"),
+            headers={
+                "Authorization": "Bearer local-secret",
+                "Content-Type": "application/json",
+            },
+        )
+        response = client.getresponse()
+        body = response.read()
+        assert response.status == 200
+        assert response.getheader("Content-Type").startswith("text/event-stream")
+        assert b'"content":"hello"' in body
+        assert b'"total_tokens":5' in body
+        assert body.endswith(b'data: [DONE]\n\n')
+        assert captured["payload"]["stream_options"]["include_usage"] is True
+        assert usage_events[0]["status"] == "success"
+        assert usage_events[0]["usage"]["total_tokens"] == 5
+        client.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
