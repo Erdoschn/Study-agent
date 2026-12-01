@@ -600,11 +600,34 @@ function registerIpc(): void {
   });
 }
 
+console.log("[startup] main process entry reached");
+process.on("uncaughtException", (error) => {
+  console.error("[startup] uncaught exception:", error);
+  try {
+    dialog.showErrorBox(
+      "Study Agent 主进程异常",
+      error instanceof Error ? (error.stack || error.message) : String(error)
+    );
+  } catch {
+    // Electron may already be shutting down.
+  }
+});
+process.on("unhandledRejection", (reason) => {
+  console.error("[startup] unhandled rejection:", reason);
+});
+
+console.log("[startup] requesting single-instance lock");
 const gotLock = app.requestSingleInstanceLock();
+console.log("[startup] single-instance lock acquired:", gotLock);
+
 if (!gotLock) {
+  const message = "Study Agent 检测到另一个实例正在运行，因此本次启动已退出。请检查系统托盘或任务管理器。";
+  console.error("[startup] " + message);
+  dialog.showErrorBox("Study Agent 未启动", message);
   app.quit();
 } else {
   app.on("second-instance", () => {
+    console.log("[startup] second-instance event received");
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
@@ -612,78 +635,140 @@ if (!gotLock) {
     }
   });
 
-  app.whenReady().then(async () => {
-    app.setName("Study Agent");
-    app.setAppUserModelId(APP_ID);
-    await ensureUserDirectories();
-    registerIpc();
-    buildMenu();
+  void app.whenReady().then(async () => {
+    console.log("[startup] app.whenReady resolved");
+    try {
+      app.setName("Study Agent");
+      app.setAppUserModelId(APP_ID);
+      await ensureUserDirectories();
+      console.log("[startup] user directories ready:", app.getPath("userData"));
+      registerIpc();
+      buildMenu();
+      console.log("[startup] IPC and application menu ready");
 
-    mainWindow = new BrowserWindow({
-      width: 1420,
-      height: 920,
-      minWidth: 900,
-      minHeight: 640,
-      show: false,
-      title: "Study Agent",
-      backgroundColor: "#0c0f16",
-      webPreferences: {
-        preload: path.join(__dirname, "preload.cjs"),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
-      }
-    });
+      mainWindow = new BrowserWindow({
+        width: 1420,
+        height: 920,
+        minWidth: 900,
+        minHeight: 640,
+        show: true,
+        title: "Study Agent",
+        backgroundColor: "#0c0f16",
+        webPreferences: {
+          preload: path.join(__dirname, "preload.cjs"),
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true
+        }
+      });
+      console.log("[startup] BrowserWindow created");
+      mainWindow.on("ready-to-show", () => {
+        console.log("[startup] window ready-to-show");
+        mainWindow?.show();
+        mainWindow?.focus();
+      });
+      mainWindow.on("unresponsive", () => {
+        console.error("[startup] renderer became unresponsive");
+      });
+      mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+        console.error("[startup] did-fail-load:", {
+          errorCode,
+          errorDescription,
+          validatedURL,
+          isMainFrame
+        });
+      });
+      mainWindow.webContents.on("render-process-gone", (_event, details) => {
+        console.error("[startup] renderer process gone:", details);
+      });
 
-    mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    const packagedRendererUrl = pathToFileURL(
-      path.join(__dirname, "../renderer", MAIN_WINDOW_VITE_NAME, "index.html")
-    ).toString();
-    mainWindow.webContents.on("will-navigate", (event, url) => {
-      const trusted = app.isPackaged
-        ? url === packagedRendererUrl
-        : Boolean(MAIN_WINDOW_VITE_DEV_SERVER_URL) && url.startsWith(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-      if (trusted) return;
-      event.preventDefault();
-      try {
-        const parsed = new URL(url);
-        if (parsed.protocol === "https:" || parsed.protocol === "http:") void shell.openExternal(url);
-      } catch {
-        // Reject malformed and non-web navigation targets.
-      }
-    });
-    mainWindow.on("close", (event) => {
-      if (!isQuitting) {
+      mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      const packagedRendererUrl = pathToFileURL(
+        path.join(__dirname, "../renderer", MAIN_WINDOW_VITE_NAME, "index.html")
+      ).toString();
+      mainWindow.webContents.on("will-navigate", (event, url) => {
+        const trusted = app.isPackaged
+          ? url === packagedRendererUrl
+          : Boolean(MAIN_WINDOW_VITE_DEV_SERVER_URL) && url.startsWith(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+        if (trusted) return;
         event.preventDefault();
-        mainWindow?.hide();
+        try {
+          const parsed = new URL(url);
+          if (parsed.protocol === "https:" || parsed.protocol === "http:") void shell.openExternal(url);
+        } catch {
+          // Reject malformed and non-web navigation targets.
+        }
+      });
+      mainWindow.on("close", (event) => {
+        if (!isQuitting) {
+          event.preventDefault();
+          mainWindow?.hide();
+        }
+      });
+      mainWindow.on("closed", () => {
+        console.log("[startup] BrowserWindow closed");
+        mainWindow = null;
+      });
+
+      // Show the native window before loading the renderer. A renderer load failure
+      // should be visible and diagnosable instead of leaving an invisible process.
+      mainWindow.show();
+      if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+        console.log("[startup] loading Vite renderer:", MAIN_WINDOW_VITE_DEV_SERVER_URL);
+        await mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+      } else {
+        const rendererPath = path.join(__dirname, "../renderer", MAIN_WINDOW_VITE_NAME, "index.html");
+        console.log("[startup] loading packaged renderer:", rendererPath);
+        await mainWindow.loadFile(rendererPath);
       }
-    });
-    mainWindow.on("closed", () => { mainWindow = null; });
+      console.log("[startup] renderer load completed");
+      mainWindow.show();
+      createTray();
+      console.log("[startup] tray created; desktop window is visible");
 
-    if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-      await mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-    } else {
-      await mainWindow.loadFile(path.join(__dirname, "../renderer", MAIN_WINDOW_VITE_NAME, "index.html"));
-    }
-    mainWindow.show();
-    createTray();
-
-    void startBackend().catch((error) => {
+      void startBackend().catch((error) => {
+        console.error("[startup] Python backend failed to start:", error);
+        dialog.showErrorBox(
+          "Study Agent 后端启动失败",
+          (error instanceof Error ? error.message : String(error)) + "\n\n请检查 Python 环境、Provider 配置和日志文件。"
+        );
+      });
+    } catch (error) {
+      console.error("[startup] application initialization failed:", error);
       dialog.showErrorBox(
-        "Study Agent 后端启动失败",
-        (error instanceof Error ? error.message : String(error)) + "\n\n请检查 Python 环境、Provider 配置和日志文件。"
+        "Study Agent 启动失败",
+        (error instanceof Error ? (error.stack || error.message) : String(error)) +
+          "\n\n请把终端中的 [startup] 日志发给开发人员。"
       );
-    });
+      app.quit();
+    }
+  }).catch((error) => {
+    console.error("[startup] app.whenReady chain rejected:", error);
+    dialog.showErrorBox(
+      "Study Agent 启动失败",
+      error instanceof Error ? (error.stack || error.message) : String(error)
+    );
+    app.quit();
   });
 
   app.on("before-quit", () => {
+    console.log("[startup] before-quit event");
     isQuitting = true;
     stopBackend();
     tray?.destroy();
     tray = null;
   });
 
+  app.on("will-quit", () => {
+    console.log("[startup] will-quit event");
+  });
+
+  app.on("quit", (_event, exitCode) => {
+    console.log("[startup] quit event; exit code:", exitCode);
+  });
+
   app.on("activate", () => {
+    console.log("[startup] activate event");
     if (mainWindow) {
       mainWindow.show();
       mainWindow.focus();
