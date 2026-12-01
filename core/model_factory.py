@@ -107,6 +107,15 @@ class ModelClientFactory:
             if provider_type == "browser":
                 return self._create_browser_client(model, provider)
 
+            if provider_type == "openai_siwc":
+                from integrations.openai_siwc import OpenAISiwcClient
+
+                return OpenAISiwcClient(
+                    model=model.model,
+                    usage_recorder=self.token_usage_recorder,
+                    timeout=int(provider.get("timeout", 180)),
+                )
+
             if provider_type != (
                 "openai_compatible"
             ):
