@@ -9,6 +9,7 @@ import {
   Tray
 } from "electron";
 import type { IpcMainEvent } from "electron";
+import { mkdirSync } from "node:fs";
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -616,12 +617,30 @@ process.on("unhandledRejection", (reason) => {
   console.error("[startup] unhandled rejection:", reason);
 });
 
+// Electron needs the userData directory to exist before it can create its
+// single-instance lock file. On a fresh Windows profile this directory may
+// not have been created yet, causing requestSingleInstanceLock() to fail.
+app.setName("Study Agent");
+app.setAppUserModelId(APP_ID);
+const userDataPath = app.getPath("userData");
+let userDataDirectoryError: unknown = null;
+try {
+  mkdirSync(userDataPath, { recursive: true });
+  console.log("[startup] userData directory ready:", userDataPath);
+} catch (error) {
+  userDataDirectoryError = error;
+  console.error("[startup] failed to create userData directory:", error);
+}
+
 console.log("[startup] requesting single-instance lock");
-const gotLock = app.requestSingleInstanceLock();
+const gotLock = !userDataDirectoryError && app.requestSingleInstanceLock();
 console.log("[startup] single-instance lock acquired:", gotLock);
 
 if (!gotLock) {
-  const message = "Study Agent 检测到另一个实例正在运行，因此本次启动已退出。请检查系统托盘或任务管理器。";
+  const message = userDataDirectoryError
+    ? "Study Agent 无法创建用户数据目录：" + userDataPath + "\n\n" +
+      (userDataDirectoryError instanceof Error ? userDataDirectoryError.message : String(userDataDirectoryError))
+    : "Study Agent 检测到另一个实例正在运行，因此本次启动已退出。请检查系统托盘或任务管理器。";
   console.error("[startup] " + message);
   dialog.showErrorBox("Study Agent 未启动", message);
   app.quit();
@@ -638,8 +657,6 @@ if (!gotLock) {
   void app.whenReady().then(async () => {
     console.log("[startup] app.whenReady resolved");
     try {
-      app.setName("Study Agent");
-      app.setAppUserModelId(APP_ID);
       await ensureUserDirectories();
       console.log("[startup] user directories ready:", app.getPath("userData"));
       registerIpc();
