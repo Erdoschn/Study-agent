@@ -14,6 +14,7 @@ try {
     $Dist = Join-Path $DesktopRoot "build\backend"
     $Work = Join-Path $DesktopRoot "build\pyinstaller"
     $Spec = Join-Path $DesktopRoot "build\spec"
+    $ConfigRoot = Join-Path $RepoRoot "config"
     New-Item -ItemType Directory -Force -Path $Dist, $Work, $Spec | Out-Null
 
     $Arguments = @(
@@ -29,10 +30,10 @@ try {
         "--paths", (Join-Path $RepoRoot "src"),
         "--collect-all", "playwright",
         "--collect-all", "certifi",
-        "--add-data", "config\model_profiles.json;config",
-        "--add-data", "config\observability.json;config",
-        "--add-data", "config\browser_automation.json;config",
-        "--add-data", "config\prompts.json;config",
+        "--add-data", ((Join-Path $ConfigRoot "model_profiles.json") + ";config"),
+        "--add-data", ((Join-Path $ConfigRoot "observability.json") + ";config"),
+        "--add-data", ((Join-Path $ConfigRoot "browser_automation.json") + ";config"),
+        "--add-data", ((Join-Path $ConfigRoot "prompts.json") + ";config"),
         "--hidden-import", "playwright.sync_api",
         "--hidden-import", "playwright.async_api",
         "desktop\backend_entry.py"
