@@ -162,7 +162,14 @@ class ChatGPTCredentialManager:
                 if parsed.path != "/auth/callback":
                     self.send_error(404)
                     return
+                if self.headers.get("Host") != f"127.0.0.1:{server.server_port}":
+                    self.send_error(400, "Invalid callback Host header")
+                    return
                 values = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                callback_state = values.get("state", [""])[0]
+                if callback_state != state:
+                    self.send_error(400, "OAuth state validation failed")
+                    return
                 callback_result.update({
                     key: entries[0] for key, entries in values.items() if entries
                 })
