@@ -263,6 +263,14 @@ def build_web_agent(config: dict[str, Any]) -> StudyAgent:
     return agent
 
 
+def build_optional_web_agent(
+    config: dict[str, Any],
+    enabled: bool,
+) -> StudyAgent | None:
+    """Construct the browser-backed Agent only when Web Model is explicitly enabled."""
+    return build_web_agent(config) if enabled else None
+
+
 def build_api_backend_config(config: dict[str, Any]) -> dict[str, Any]:
     """Keep API Model on configured, enabled non-browser providers only."""
     providers = config.get("providers", {})
@@ -1325,7 +1333,7 @@ def main() -> None:
     config = load_config()
     setup_debug(config)
     web_model_enabled = is_web_model_enabled(config)
-    web_agent = build_web_agent(config) if web_model_enabled else None
+    web_agent = build_optional_web_agent(config, web_model_enabled)
     api_config = build_api_backend_config(config)
     api_agent = build_api_agent(api_config)
     server = Server((HOST, PORT), Handler)
