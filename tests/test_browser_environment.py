@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,7 +39,9 @@ def test_environment_report_persists_local_installation_id_and_redacts_paths(tmp
     assert "private/path" not in serialized
     assert "must-not-leak" not in serialized
     assert "cookie" not in serialized.casefold()
-    assert report_path.stat().st_mode & 0o077 == 0
+    # POSIX permission bits are not a reliable ACL check on Windows.
+    if os.name != "nt":
+        assert report_path.stat().st_mode & 0o077 == 0
 
 
 def test_settings_signature_matches_for_same_settings_but_runtime_signature_is_separate(tmp_path):
