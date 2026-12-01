@@ -1344,7 +1344,15 @@ def main() -> None:
             debug.log("StudyAgentUnifiedAPI", f"CAPABILITY PREWARM FAILED → {type(exc).__name__}")
     threading.Thread(target=refresh_capabilities, name="model-capability-prewarm", daemon=True).start()
 
-    browser_prewarmed = _prewarm_browser_model(web_agent)
+    browser_prewarmed = False
+    browser_config = config.get("browser_automation", {})
+    if isinstance(browser_config, dict) and browser_config.get("prewarm_on_startup", False):
+        browser_prewarmed = _prewarm_browser_model(web_agent)
+    else:
+        debug.log(
+            "StudyAgentUnifiedAPI",
+            "BROWSER PREWARM DISABLED → startup browser login window will not be opened",
+        )
     print(f"Study Agent Unified API listening on http://{HOST}:{PORT}")
     print(f"OpenAI endpoint: http://{HOST}:{PORT}/v1")
     print(f"Web UI: http://{HOST}:{PORT}/")
@@ -1354,8 +1362,10 @@ def main() -> None:
     print(f"API Model backend: {len(api_config.get('models', {}))} configured model(s)")
     if browser_prewarmed:
         print("DeepSeek browser: .study-agent-browser 已启动，可提前登录。")
-    else:
+    elif isinstance(browser_config, dict) and browser_config.get("prewarm_on_startup", False):
         print("DeepSeek browser: 预热失败，首次任务时会重试。")
+    else:
+        print("DeepSeek browser: 启动预热已禁用；仅在实际选择浏览器模型时才会启动。")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
