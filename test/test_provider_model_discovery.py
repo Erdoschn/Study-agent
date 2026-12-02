@@ -142,7 +142,7 @@ class _ChatResponse:
         return False
 
     def read(self, size=-1):
-        return self.payload[:size]
+        return self.payload if size is None or size < 0 else self.payload[:size]
 
 
 def test_chat_client_uses_configured_api_key_header(monkeypatch):
