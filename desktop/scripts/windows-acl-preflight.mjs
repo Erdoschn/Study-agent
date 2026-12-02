@@ -55,7 +55,7 @@ try {
     foreach ($candidate in $paths) {
         $sddl = [string](Get-Acl -LiteralPath $candidate -Audit).Sddl
         if ($sddl -match '\(ML;[^)]*;;;LW\)') {
-            Write-Output ("LOW_INTEGRITY`t" + $candidate)
+            Write-Output ("LOW_INTEGRITY" + [char]9 + $candidate)
             $lowFound = $true
         }
     }
