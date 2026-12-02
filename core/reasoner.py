@@ -301,8 +301,12 @@ class AgentReasoner:
                 "coverage": observation.get("coverage", {}),
             }
         if isinstance(observation, dict):
+            is_workspace_read = observation.get("operation") == "workspace_read"
             return {
-                key: (str(value)[:1000] if isinstance(value, str) else value)
+                key: (
+                    str(value)[:12000 if is_workspace_read and key == "content" else 1000]
+                    if isinstance(value, str) else value
+                )
                 for key, value in observation.items()
             }
         return observation
