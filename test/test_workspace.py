@@ -64,7 +64,7 @@ def test_workspace_create_list_write_and_read(tmp_path):
 
 
 def test_workspace_write_rejects_missing_parent_and_binary_read(tmp_path):
-    (tmp_path / "binary.dat").write_bytes(b"\\x00\\x01")
+    (tmp_path / "binary.dat").write_bytes(bytes([0, 1]))
     with context_scope("alice", "conversation-1", workspace_root=str(tmp_path)):
         with pytest.raises(FileNotFoundError):
             write_workspace_file({"path": "missing/file.md", "content": "x"})
