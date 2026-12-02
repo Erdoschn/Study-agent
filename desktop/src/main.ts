@@ -616,7 +616,10 @@ async function saveProviderConfig(input: ProviderEditorInput): Promise<void> {
   }
   if (input.clearApiKey) {
     delete provider.api_key;
-    if (oldHeader !== "Authorization") delete headers[oldHeader];
+    for (const name of Object.keys(headers)) {
+      if (["authorization", "api-key", "x-api-key"].includes(name.toLowerCase())) delete headers[name];
+    }
+    delete provider.api_key_header;
   } else if (validated.apiKey) {
     provider.api_key = validated.apiKey;
   }

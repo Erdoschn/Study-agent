@@ -101,3 +101,28 @@ def test_provider_discovery_does_not_require_model_entries_and_uses_custom_api_k
     }
     assert seen[0].get("Api-key") == "secret-value"
     assert "Authorization" not in seen[0]
+
+
+def test_provider_discovery_allows_openai_compatible_endpoint_without_api_key(monkeypatch):
+    seen = []
+
+    def fake_urlopen(request, timeout):
+        seen.append(dict(request.headers))
+        return _Response({"data": [{"id": "local-model"}]})
+
+    monkeypatch.setattr(unified.urllib.request, "urlopen", fake_urlopen)
+    config = {
+        "providers": {
+            "local": {
+                "type": "openai_compatible",
+                "enabled": True,
+                "base_url": "http://127.0.0.1:1234/v1",
+            }
+        }
+    }
+
+    discovered, status = unified.discover_provider_models(config)
+
+    assert status["local"]["ok"] is True
+    assert "auto:local:local-model" in discovered["models"]
+    assert "Authorization" not in seen[0]

@@ -185,11 +185,12 @@ class ModelCapabilityCache:
                 if provider_cache_key not in provider_catalogs:
                     error_type = None
                     try:
-                        if provider.get("api_key"):
+                        api_key = str(provider.get("api_key", "") or "")
+                        if api_key:
                             headers[key_header] = (
-                                "Bearer " + str(provider["api_key"])
+                                "Bearer " + api_key
                                 if key_header.casefold() == "authorization"
-                                else str(provider["api_key"])
+                                else api_key
                             )
                         request = urllib.request.Request(base_url + "/models", headers=headers, method="GET")
                         timeout = min(max(int(provider.get("timeout", 30)), 3), 15)

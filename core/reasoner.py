@@ -128,10 +128,11 @@ class OpenAICompatibleClient(ModelClient):
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         request_headers = {"Content-Type": "application/json", **self.headers}
-        if self.api_key_header.casefold() == "authorization":
-            request_headers["Authorization"] = f"Bearer {self.api_key}"
-        else:
-            request_headers[self.api_key_header] = self.api_key
+        if self.api_key:
+            if self.api_key_header.casefold() == "authorization":
+                request_headers["Authorization"] = f"Bearer {self.api_key}"
+            else:
+                request_headers[self.api_key_header] = self.api_key
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode("utf-8"),

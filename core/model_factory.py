@@ -137,7 +137,7 @@ class ModelClientFactory:
                 pricing = {}
             return OpenAICompatibleClient(
                 base_url=provider["base_url"],
-                api_key=provider["api_key"],
+                api_key=str(provider.get("api_key", "")),
                 model=model.model,
                 timeout=int(provider.get("timeout", 120)),
                 headers=provider.get("headers", {}),
