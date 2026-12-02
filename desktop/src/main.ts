@@ -356,7 +356,12 @@ function sendChatEvent(sender: Electron.WebContents, payload: ChatStreamEvent): 
   if (!sender.isDestroyed()) sender.send("chat:event", payload);
 }
 
-function emitSseFrame(frame: string, requestId: string, sender: Electron.WebContents): boolean {
+function emitSseFrame(
+  frame: string,
+  requestId: string,
+  sender: Electron.WebContents,
+  appendContent?: (text: string) => void
+): boolean {
   const data = frame
     .split(/\r?\n/)
     .filter((line) => line.startsWith("data:"))
@@ -378,13 +383,17 @@ function emitSseFrame(frame: string, requestId: string, sender: Electron.WebCont
   }
   if (typeof delta.content === "string" && delta.content) {
     sendChatEvent(sender, { requestId, type: "delta", text: delta.content });
+    appendContent?.(delta.content);
   }
   // Treat a provider/backend finish_reason as terminal too. This avoids
   // waiting indefinitely for a separate [DONE] frame or TCP close.
   return choice.finish_reason !== undefined && choice.finish_reason !== null;
 }
 
-async function runChat(event: IpcMainEvent, request: ChatRequest): Promise<void> {
+async function runChat(
+  event: IpcMainEvent,
+  request: ChatRequest
+): Promise<{ content: string; error?: string }> {
   assertTrustedSender(event);
   if (!backendReady) throw new Error("Study Agent 后端尚未就绪。");
   if (!request || typeof request !== "object") throw new Error("聊天请求无效。");
@@ -417,6 +426,7 @@ async function runChat(event: IpcMainEvent, request: ChatRequest): Promise<void>
   }
   const controller = new AbortController();
   activeRequests.set(request.requestId, controller);
+  let collectedContent = "";
 
   const bodyPayload = {
     username: request.username,
@@ -477,21 +487,23 @@ async function runChat(event: IpcMainEvent, request: ChatRequest): Promise<void>
       while (boundary >= 0) {
         const frame = buffer.slice(0, boundary);
         buffer = buffer.slice(boundary + 2);
-        if (emitSseFrame(frame, request.requestId, event.sender)) streamDone = true;
+        if (emitSseFrame(frame, request.requestId, event.sender, (text) => { collectedContent += text; })) streamDone = true;
         if (streamDone) break;
         boundary = buffer.indexOf("\n\n");
       }
     }
     buffer = (buffer + decoder.decode()).replace(/\r\n/g, "\n");
-    if (buffer.trim()) emitSseFrame(buffer, request.requestId, event.sender);
+    if (buffer.trim()) emitSseFrame(buffer, request.requestId, event.sender, (text) => { collectedContent += text; });
     if (controller.signal.aborted) throw new Error("请求已取消。");
     sendChatEvent(event.sender, { requestId: request.requestId, type: "done" });
+    return { content: collectedContent };
   } catch (error) {
     if (controller.signal.aborted) {
       throw error;
     }
     const message = error instanceof Error ? error.message : String(error);
     sendChatEvent(event.sender, { requestId: request.requestId, type: "error", message });
+    return { content: collectedContent, error: message };
   } finally {
     activeRequests.delete(request.requestId);
   }
