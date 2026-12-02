@@ -141,6 +141,7 @@ class ModelClientFactory:
                 model=model.model,
                 timeout=int(provider.get("timeout", 120)),
                 headers=provider.get("headers", {}),
+                api_key_header=str(provider.get("api_key_header", "Authorization")),
                 provider_name=model.provider,
                 usage_recorder=self.token_usage_recorder,
                 pricing_usd_per_million=pricing,

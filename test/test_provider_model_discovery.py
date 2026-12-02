@@ -69,3 +69,35 @@ def test_provider_discovery_failure_does_not_drop_existing_models(monkeypatch):
     assert "configured" in discovered["models"]
     assert status["provider-a"]["ok"] is False
     assert "Timeout" in status["provider-a"]["error"]
+
+
+def test_provider_discovery_does_not_require_model_entries_and_uses_custom_api_key_header(monkeypatch):
+    seen = []
+
+    def fake_urlopen(request, timeout):
+        seen.append(dict(request.headers))
+        return _Response({"data": [{"id": "model-a"}, {"id": "model-b"}]})
+
+    monkeypatch.setattr(unified.urllib.request, "urlopen", fake_urlopen)
+    config = {
+        "providers": {
+            "gateway": {
+                "type": "openai_compatible",
+                "enabled": True,
+                "base_url": "https://gateway.example/v1",
+                "api_key": "secret-value",
+                "api_key_header": "api-key",
+            }
+        }
+    }
+
+    discovered, status = unified.discover_provider_models(config)
+
+    assert status["gateway"]["ok"] is True
+    assert status["gateway"]["count"] == 2
+    assert set(discovered["models"]) == {
+        "auto:gateway:model-a",
+        "auto:gateway:model-b",
+    }
+    assert seen[0].get("Api-key") == "secret-value"
+    assert "Authorization" not in seen[0]

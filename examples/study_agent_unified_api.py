@@ -312,8 +312,13 @@ def _provider_auth_headers(provider: dict[str, Any]) -> dict[str, str]:
     configured_headers = provider.get("headers", {})
     if isinstance(configured_headers, dict):
         headers.update({str(key): str(value) for key, value in configured_headers.items()})
-    if "Authorization" not in headers and provider.get("api_key"):
-        headers["Authorization"] = "Bearer " + str(provider["api_key"])
+    if provider.get("api_key"):
+        key_header = str(provider.get("api_key_header", "Authorization") or "Authorization")
+        headers[key_header] = (
+            "Bearer " + str(provider["api_key"])
+            if key_header.casefold() == "authorization"
+            else str(provider["api_key"])
+        )
     return headers
 
 

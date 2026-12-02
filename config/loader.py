@@ -85,8 +85,13 @@ def _refresh_provider_models(config: dict[str, Any]) -> None:
         raw_headers = provider.get("headers", {})
         if isinstance(raw_headers, dict):
             headers.update({str(k): str(v) for k, v in raw_headers.items()})
-        if "Authorization" not in headers and provider.get("api_key"):
-            headers["Authorization"] = f"Bearer {provider['api_key']}"
+        if provider.get("api_key"):
+            key_header = str(provider.get("api_key_header", "Authorization") or "Authorization")
+            headers[key_header] = (
+                f"Bearer {provider['api_key']}"
+                if key_header.casefold() == "authorization"
+                else str(provider["api_key"])
+            )
 
         request = urllib.request.Request(
             f"{base_url}/models",
