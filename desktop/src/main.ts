@@ -814,13 +814,10 @@ function clampZoomFactor(value: unknown): number {
 }
 
 async function saveZoomFactor(value: unknown): Promise<number> {
-  uiZoomFactor = clampZoomFactor(value);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.setZoomFactor(uiZoomFactor);
-  }
+  const nextZoomFactor = clampZoomFactor(value);
   const temporary = uiPreferencesFile + ".tmp-" + randomBytes(6).toString("hex");
   try {
-    await fs.writeFile(temporary, JSON.stringify({ zoomFactor: uiZoomFactor }, null, 2) + "\n", {
+    await fs.writeFile(temporary, JSON.stringify({ zoomFactor: nextZoomFactor }, null, 2) + "\n", {
       encoding: "utf-8",
       mode: 0o600,
       flag: "wx"
@@ -829,6 +826,10 @@ async function saveZoomFactor(value: unknown): Promise<number> {
   } catch (error) {
     await fs.rm(temporary, { force: true }).catch(() => undefined);
     throw error;
+  }
+  uiZoomFactor = nextZoomFactor;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setZoomFactor(uiZoomFactor);
   }
   return uiZoomFactor;
 }
