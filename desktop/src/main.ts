@@ -620,6 +620,8 @@ process.on("unhandledRejection", (reason) => {
 // Resolve and prepare the final userData path before acquiring the lock.
 // Changing the app name after the lock is acquired changes Electron's derived
 // userData path, leaving the lock and runtime data in different directories.
+// Wait for Chromium initialization before acquiring the native Windows instance lock.
+void app.whenReady().then(() => {
 console.log("[startup] preparing single-instance lock directory");
 let userDataPath = "";
 let userDataDirectoryError: unknown = null;
@@ -797,3 +799,11 @@ if (!gotLock) {
     }
   });
 }
+
+}).catch((error) => {
+  console.error("[startup] readiness/instance-lock initialization failed:", error);
+  try {
+    dialog.showErrorBox("Study Agent 启动失败", error instanceof Error ? (error.stack || error.message) : String(error));
+  } catch { /* Native UI may be unavailable during fatal startup failure. */ }
+  app.exit(1);
+});
