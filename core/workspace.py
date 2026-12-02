@@ -189,14 +189,28 @@ def write_workspace_file(arguments: dict[str, Any], _state=None) -> dict[str, An
     }
 
 
-def persist_attachments(workspace_root: str | Path, attachments: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Persist uploaded source files under materials/ without allowing path traversal."""
+def prepare_workspace(workspace_root: str | Path) -> Path:
+    """Create the standard materials/ and outputs/ folders within the selected root."""
     try:
         root = Path(workspace_root).expanduser().resolve(strict=True)
     except (OSError, RuntimeError) as exc:
         raise ValueError("对话工作区不存在或无法访问。") from exc
     if not root.is_dir():
         raise ValueError("对话工作区不是文件夹。")
+    for name in ("materials", "outputs"):
+        candidate = root / name
+        if candidate.is_symlink():
+            raise PermissionError(f"工作区的 {name} 不能是符号链接。")
+        candidate.mkdir(parents=True, exist_ok=True)
+        resolved = candidate.resolve(strict=True)
+        if not _within(resolved, root) or not resolved.is_dir():
+            raise PermissionError(f"工作区的 {name} 目录解析到了工作区之外。")
+    return root
+
+
+def persist_attachments(workspace_root: str | Path, attachments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Persist uploaded source files under materials/ without allowing path traversal."""
+    root = prepare_workspace(workspace_root)
     materials = root / "materials"
     materials.mkdir(parents=True, exist_ok=True)
     materials = materials.resolve(strict=True)
@@ -205,7 +219,7 @@ def persist_attachments(workspace_root: str | Path, attachments: list[dict[str, 
 
     stored: list[dict[str, Any]] = []
     for item in attachments:
-        original = str(item.get("name", "attachment")).replace("\\\\", "/").split("/")[-1]
+        original = str(item.get("name", "attachment")).replace("\\", "/").split("/")[-1]
         original = re.sub(r'[<>:"/\\\\|?*\\x00-\\x1f]', "_", original).strip(" .")
         if not original:
             original = "attachment"
