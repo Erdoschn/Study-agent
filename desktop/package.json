@@ -6,11 +6,12 @@
   "description": "Study Agent desktop application",
   "main": ".vite/build/main.cjs",
   "scripts": {
-    "start": "electron-forge start",
+    "start": "node scripts/windows-acl-preflight.mjs && electron-forge start",
+    "preflight:windows": "node scripts/windows-acl-preflight.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "build:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1",
-    "package:win": "electron-forge package --platform win32",
-    "make:win": "npm run build:backend && electron-forge make --platform win32"
+    "package:win": "node scripts/windows-acl-preflight.mjs && electron-forge package --platform win32",
+    "make:win": "node scripts/windows-acl-preflight.mjs && npm run build:backend && electron-forge make --platform win32"
   },
   "dependencies": {
     "katex": "^0.16.22",

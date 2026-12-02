@@ -178,6 +178,8 @@ async function startBackend(): Promise<void> {
       STUDY_AGENT_WEB_MODEL_ENABLED: "0",
       STUDY_AGENT_CONFIG_DIR: configDir,
       STUDY_AGENT_DATA_DIR: dataDir,
+      STUDY_AGENT_INSTALL_ROOT: app.isPackaged ? path.dirname(process.resourcesPath) : repoRoot(),
+      STUDY_AGENT_USER_DATA_ROOT: app.getPath("userData"),
       STUDY_AGENT_DEFAULT_USERNAME: "local"
     };
 
