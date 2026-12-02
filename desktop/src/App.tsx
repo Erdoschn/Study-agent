@@ -418,6 +418,18 @@ export default function App() {
         return { ...item, messages: next };
       }));
     } finally {
+      // The IPC promise resolves only after the main process has consumed a
+      // terminal SSE frame. Mark the message complete here as a second guard
+      // in case the corresponding Renderer event was queued behind the IPC reply.
+      setConversations((items) => items.map((item) => {
+        if (item.id !== targetId) return item;
+        const next = [...item.messages];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant" && !last.done) {
+          next[next.length - 1] = { ...last, done: true };
+        }
+        return { ...item, messages: next };
+      }));
       activeRequest.current = null;
       setRunning(false);
       inputRef.current?.focus();
