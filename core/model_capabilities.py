@@ -36,9 +36,10 @@ class ModelCapabilityCache:
         # Hash credentials into the identity so accounts with different permissions
         # cannot accidentally share capabilities. The secret itself is never persisted.
         headers = provider.get("headers", {})
+        key_header = str(provider.get("api_key_header", "Authorization") or "Authorization")
         auth_identity = provider.get("api_key", "")
         if not auth_identity and isinstance(headers, dict):
-            auth_identity = headers.get("Authorization", "")
+            auth_identity = headers.get(key_header, "") or headers.get("Authorization", "")
         identity = "\0".join((
             provider_name,
             str(provider.get("base_url", "")).rstrip("/"),

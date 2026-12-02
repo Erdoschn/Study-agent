@@ -4,6 +4,7 @@ import json
 
 from examples import study_agent_unified_api as unified
 from core.reasoner import OpenAICompatibleClient
+from config.loader import get_model_config
 
 
 class _Response:
@@ -181,3 +182,28 @@ def test_chat_client_does_not_send_empty_bearer_header(monkeypatch):
 
     assert client.generate("system", "question") == "connected"
     assert "Authorization" not in seen[0]
+
+
+def test_get_model_config_supports_provider_without_api_key():
+    config = {
+        "providers": {
+            "local": {
+                "type": "openai_compatible",
+                "enabled": True,
+                "base_url": "http://127.0.0.1:1234/v1",
+                "api_key_header": "api-key",
+            }
+        },
+        "models": {
+            "local-model": {
+                "enabled": True,
+                "provider": "local",
+                "model": "local-model",
+            }
+        },
+    }
+
+    result = get_model_config(config, "local-model")
+
+    assert result["api_key"] == ""
+    assert result["api_key_header"] == "api-key"

@@ -314,7 +314,8 @@ def get_model_config(
     return {
         "provider": provider_name,
         "base_url": provider["base_url"],
-        "api_key": provider["api_key"],
+        "api_key": str(provider.get("api_key", "") or ""),
+        "api_key_header": str(provider.get("api_key_header", "Authorization") or "Authorization"),
         "headers": (
             dict(provider.get("headers", {}))
             if isinstance(provider.get("headers", {}), dict)
