@@ -14,6 +14,7 @@ from .context_management import current_context
 
 MAX_WORKSPACE_LIST_ENTRIES = 200
 MAX_WORKSPACE_READ_BYTES = 256 * 1024
+MAX_WORKSPACE_DOCUMENT_BYTES = 12 * 1024 * 1024
 MAX_WORKSPACE_WRITE_BYTES = 512 * 1024
 _BLOCKED_PARTS = {".git"}
 
@@ -122,19 +123,28 @@ def read_workspace_file(arguments: dict[str, Any], _state=None) -> dict[str, Any
     if target.is_symlink() or not target.is_file():
         raise ValueError("workspace_read 只能读取工作区内的普通文件。")
     raw = target.read_bytes()
-    if len(raw) > MAX_WORKSPACE_READ_BYTES:
-        raise ValueError(f"文件超过读取上限 {MAX_WORKSPACE_READ_BYTES} bytes。")
-    if b"\x00" in raw[:8192]:
-        raise ValueError("该文件看起来是二进制文件，workspace_read 只读取文本。")
-    text = None
-    for encoding in ("utf-8-sig", "utf-8", "gb18030", "cp1252"):
-        try:
-            text = raw.decode(encoding)
-            break
-        except UnicodeDecodeError:
-            continue
-    if text is None:
-        raise ValueError("文件不是受支持的文本编码。")
+    if len(raw) > MAX_WORKSPACE_DOCUMENT_BYTES:
+        raise ValueError(f"文件超过读取上限 {MAX_WORKSPACE_DOCUMENT_BYTES} bytes。")
+    suffix = target.suffix.casefold()
+    if suffix in {".pdf", ".docx", ".xlsx", ".pptx"}:
+        from .file_ingestion import _extract_one
+        text = _extract_one(target.name, raw)
+        if not text.strip():
+            raise ValueError("文档中没有提取到可用文字。")
+    else:
+        if len(raw) > MAX_WORKSPACE_READ_BYTES:
+            raise ValueError(f"文本文件超过读取上限 {MAX_WORKSPACE_READ_BYTES} bytes。")
+        if b"\\x00" in raw[:8192]:
+            raise ValueError("该文件看起来是二进制文件，workspace_read 只读取文本。")
+        text = None
+        for encoding in ("utf-8-sig", "utf-8", "gb18030", "cp1252"):
+            try:
+                text = raw.decode(encoding)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            raise ValueError("文件不是受支持的文本编码。")
     return {
         "path": target.relative_to(root).as_posix(),
         "content": text,
