@@ -22,7 +22,8 @@ DEFAULT_TTL_SECONDS = 24 * 60 * 60
 
 class ModelCapabilityCache:
     def __init__(self, root: Path, ttl_seconds: int = DEFAULT_TTL_SECONDS):
-        self.path = Path(root) / "data" / "model_capabilities.json"
+        data_dir = Path(os.environ.get("STUDY_AGENT_DATA_DIR", str(Path(root) / "data"))).expanduser()
+        self.path = data_dir / "model_capabilities.json"
         self.ttl_seconds = max(60, int(ttl_seconds))
         self._lock = threading.RLock()
         self._refresh_lock = threading.Lock()

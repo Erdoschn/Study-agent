@@ -6,6 +6,7 @@ should reuse this factory rather than constructing competing dependency graphs.
 from __future__ import annotations
 
 from collections.abc import Callable
+import os
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,8 @@ from core import (
 from tools.search import ArxivSearchProvider, SearchRouter, WikipediaSearchProvider
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-KNOWLEDGE_GRAPH_PATH = PROJECT_ROOT / "data" / "knowledge_graph.sqlite3"
+DATA_ROOT = Path(os.environ.get("STUDY_AGENT_DATA_DIR", str(PROJECT_ROOT / "data"))).expanduser()
+KNOWLEDGE_GRAPH_PATH = DATA_ROOT / "knowledge_graph.sqlite3"
 
 RegistryConfigurator = Callable[[ModelRegistry], None]
 BeforeAgentHook = Callable[

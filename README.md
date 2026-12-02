@@ -1512,3 +1512,10 @@ StudyAgent scopes model calls by user profile, conversation/task ID, and role. R
 ## Architecture governance
 
 The target module boundaries, dependency rules and staged migration plan are documented in [Architecture](docs/architecture/README.md). See the [current module ownership map](docs/architecture/module-ownership.md), [migration plan](docs/architecture/migration-plan.md), [epistemic integrity design](docs/architecture/epistemic-integrity.md), and [ADR 0001: modular monolith](docs/architecture/decisions/0001-modular-monolith.md). These documents describe the intended architecture; they do not claim that the codebase has already completed the migration.
+
+
+## Windows desktop application
+
+The React + TypeScript desktop client lives in [`desktop/`](desktop/README.md). It runs the existing Python Unified API as a managed local sidecar; the Agent core remains in Python.
+
+For Windows development, see [desktop build and run instructions](desktop/README.md). The desktop client uses a narrow Electron preload/IPC bridge, stores its runtime data outside the installation directory, and defaults to API-only mode.
