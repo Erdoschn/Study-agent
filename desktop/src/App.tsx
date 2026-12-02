@@ -446,7 +446,6 @@ export default function App() {
     await window.studyAgent.restartBackend();
     await loadProviders();
     await refreshProviderModels();
-    setNotice("Provider 已保存，Backend 已重新加载，模型目录已刷新。");
   }, [loadProviders, refreshProviderModels, running]);
 
   const deleteProvider = useCallback(async (providerId: string) => {
