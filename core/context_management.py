@@ -25,6 +25,7 @@ class ContextScope:
     user_id: str
     task_id: str
     role_id: str = "orchestrator"
+    workspace_root: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,11 +81,19 @@ class RoleContextManager:
         return task
 
     @contextmanager
-    def scope(self, user_id: str, task_id: str, role_id: str = "orchestrator") -> Iterator[ContextScope]:
+    def scope(
+        self,
+        user_id: str,
+        task_id: str,
+        role_id: str = "orchestrator",
+        *,
+        workspace_root: str | None = None,
+    ) -> Iterator[ContextScope]:
         scope = ContextScope(
             self._identity(user_id, "user_id"),
             self._identity(task_id, "task_id"),
             self._identity(role_id, "role_id"),
+            str(workspace_root) if workspace_root else None,
         )
         token = _SCOPE.set(scope)
         try:
@@ -167,8 +176,16 @@ def current_context() -> ContextScope | None:
 
 
 @contextmanager
-def context_scope(user_id: str, task_id: str, role_id: str = "orchestrator"):
-    with ROLE_CONTEXTS.scope(user_id, task_id, role_id) as scope:
+def context_scope(
+    user_id: str,
+    task_id: str,
+    role_id: str = "orchestrator",
+    *,
+    workspace_root: str | None = None,
+):
+    with ROLE_CONTEXTS.scope(
+        user_id, task_id, role_id, workspace_root=workspace_root
+    ) as scope:
         yield scope
 
 
@@ -187,7 +204,12 @@ def role_context(role_id: str) -> Callable:
                 # another invocation's context. No user data is guessed from globals.
                 with context_scope("local", "standalone-" + uuid.uuid4().hex, role):
                     return function(*args, **kwargs)
-            with context_scope(current.user_id, current.task_id, role):
+            with context_scope(
+                    current.user_id,
+                    current.task_id,
+                    role,
+                    workspace_root=current.workspace_root,
+                ):
                 return function(*args, **kwargs)
         return wrapped
     return decorate
