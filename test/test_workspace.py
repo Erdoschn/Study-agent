@@ -33,7 +33,7 @@ def test_workspace_tools_are_exposed_only_inside_workspace_context(tmp_path):
 
 def test_workspace_path_rejects_parent_traversal_and_absolute_paths(tmp_path):
     with context_scope("alice", "conversation-1", workspace_root=str(tmp_path)):
-        with pytest.raises(ValueError, match="相对路径"):
+        with pytest.raises(ValueError, match="路径段"):
             read_workspace_file({"path": "../outside.txt"})
         with pytest.raises(ValueError, match="相对路径"):
             read_workspace_file({"path": "C:\\Windows\\win.ini"})
