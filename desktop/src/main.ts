@@ -617,21 +617,18 @@ process.on("unhandledRejection", (reason) => {
   console.error("[startup] unhandled rejection:", reason);
 });
 
-// Resolve and prepare the final userData path before acquiring the lock.
-// Changing the app name after the lock is acquired changes Electron's derived
-// userData path, leaving the lock and runtime data in different directories.
-// Wait for Chromium initialization before acquiring the native Windows instance lock.
-void app.whenReady().then(() => {
-console.log("[startup] preparing single-instance lock directory");
+// Electron scopes the single-instance lock to userData. Finalize the app name
+// and userData path before taking that lock so every instance uses the same path.
 let userDataPath = "";
 let userDataDirectoryError: unknown = null;
 try {
+  app.setName("Study Agent");
   const configuredUserDataPath = process.env.STUDY_AGENT_USER_DATA_DIR?.trim();
   userDataPath = configuredUserDataPath
     ? path.resolve(configuredUserDataPath)
     : path.join(app.getPath("appData"), "Study Agent");
-  app.setPath("userData", userDataPath);
   mkdirSync(userDataPath, { recursive: true });
+  app.setPath("userData", userDataPath);
   console.log("[startup] userData directory ready:", userDataPath);
 } catch (error) {
   userDataDirectoryError = error;
@@ -644,7 +641,7 @@ console.log("[startup] single-instance lock acquired:", gotLock);
 
 if (!gotLock) {
   const message = userDataDirectoryError
-    ? "Study Agent 无法创建用户数据目录：" + userDataPath + "\n\n" +
+    ? "Study Agent 无法准备用户数据目录：" + userDataPath + "\n\n" +
       (userDataDirectoryError instanceof Error ? userDataDirectoryError.message : String(userDataDirectoryError))
     : "Study Agent 检测到另一个实例正在运行，因此本次启动已退出。请检查系统托盘或任务管理器。";
   console.error("[startup] " + message);
@@ -799,11 +796,3 @@ if (!gotLock) {
     }
   });
 }
-
-}).catch((error) => {
-  console.error("[startup] readiness/instance-lock initialization failed:", error);
-  try {
-    dialog.showErrorBox("Study Agent 启动失败", error instanceof Error ? (error.stack || error.message) : String(error));
-  } catch { /* Native UI may be unavailable during fatal startup failure. */ }
-  app.exit(1);
-});
