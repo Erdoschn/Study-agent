@@ -208,9 +208,11 @@ class ToolExecutor:
         ]
 
     @staticmethod
-    def audit_arguments(tool: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
+    def audit_arguments(tool: str, arguments: Any) -> dict[str, Any]:
         """Keep sensitive or large file contents out of logs and reasoning history."""
-        safe = dict(arguments or {})
+        if not isinstance(arguments, dict):
+            return {"invalid_arguments_type": type(arguments).__name__}
+        safe = dict(arguments)
         if tool == "workspace_write" and "content" in safe:
             content = safe.get("content")
             length = len(content) if isinstance(content, str) else 0
