@@ -195,7 +195,7 @@ class StudyAgent:
             state.metrics["reasoner_steps"] = state.step_count
             state.metrics["tool_calls"] = sum(
                 state.action_counts.get(action, 0)
-                for action in ("SEARCH", "CALCULATE", "VERIFY", "ASSESS")
+                for action in ("SEARCH", "CALCULATE", "VERIFY", "ASSESS", "TOOL")
             )
             state.metrics["total_ms"] = round(
                 (time.perf_counter() - run_started) * 1000, 2
