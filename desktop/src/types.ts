@@ -62,6 +62,12 @@ export type DesktopCommand = "new-chat" | "open-settings";
 
 export interface StudyAgentBridge {
   getAppInfo(): Promise<AppInfo>;
+  getWorkspace(username: string, taskId: string): Promise<string | null>;
+  selectWorkspace(username: string, taskId: string): Promise<string | null>;
+  clearWorkspace(username: string, taskId: string): Promise<void>;
+  openWorkspace(username: string, taskId: string): Promise<void>;
+  getZoomFactor(): Promise<number>;
+  setZoomFactor(value: number): Promise<number>;
   getHealth(): Promise<{ status: string; error?: string; models?: string[]; web_model_enabled?: boolean }>;
   getModels(): Promise<ModelRecord[]>;
   getProviders(): Promise<ProviderSummary[]>;
