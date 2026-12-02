@@ -134,7 +134,7 @@ def read_workspace_file(arguments: dict[str, Any], _state=None) -> dict[str, Any
     else:
         if len(raw) > MAX_WORKSPACE_READ_BYTES:
             raise ValueError(f"文本文件超过读取上限 {MAX_WORKSPACE_READ_BYTES} bytes。")
-        if b"\\x00" in raw[:8192]:
+        if b"\x00" in raw[:8192]:
             raise ValueError("该文件看起来是二进制文件，workspace_read 只读取文本。")
         text = None
         for encoding in ("utf-8-sig", "utf-8", "gb18030", "cp1252"):
