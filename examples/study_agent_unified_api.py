@@ -1260,6 +1260,10 @@ class Handler(BaseHTTPRequestHandler):
         task_id: str | None = None,
     ) -> None:
         task_id = str(task_id or uuid.uuid4().hex)
+        # BaseHTTPRequestHandler defaults to persistent HTTP/1.1 connections.
+        # SSE has no Content-Length, so explicitly close after [DONE] or the
+        # Electron fetch reader may wait forever even after the final answer.
+        self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache, no-transform")
