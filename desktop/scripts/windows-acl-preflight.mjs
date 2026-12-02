@@ -14,10 +14,6 @@ const electronExecutable = path.join(
   "electron.exe"
 );
 
-function quotePowerShell(value) {
-  return "'" + String(value).replaceAll("'", "''") + "'";
-}
-
 function defaultTargets() {
   return [
     repositoryRoot,
@@ -46,53 +42,31 @@ function main() {
     return;
   }
 
-  const paths = targets.map(quotePowerShell).join(", ");
-  const script = String.raw`
-$ErrorActionPreference = "Stop"
-$paths = @(${paths})
-$lowFound = $false
-try {
-    foreach ($candidate in $paths) {
-        $sddl = [string](Get-Acl -LiteralPath $candidate -Audit).Sddl
-        if ($sddl -match '\(ML;[^)]*;;;LW\)') {
-            Write-Output ("LOW_INTEGRITY" + [char]9 + $candidate)
-            $lowFound = $true
-        }
-    }
-} catch {
-    Write-Error ("ACL_PREFLIGHT_ERROR: " + $_.Exception.Message)
-    exit 24
-}
-if ($lowFound) { exit 23 }
-exit 0
-`;
-
-  const encoded = Buffer.from(script, "utf16le").toString("base64");
-  const result = spawnSync(
-    "powershell.exe",
-    [
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-EncodedCommand",
-      encoded
-    ],
-    {
+  const lowIntegrityPaths = [];
+  for (const target of targets) {
+    const result = spawnSync("icacls.exe", [target], {
       encoding: "utf8",
       windowsHide: true,
       timeout: 15000
-    }
-  );
+    });
 
-  if (result.error) {
-    console.error("[windows-acl-preflight] could not inspect Windows ACLs:", result.error.message);
-    process.exitCode = 1;
-    return;
+    if (result.error || result.status !== 0) {
+      const detail = result.error?.message || result.stderr || ("exit code " + result.status);
+      console.error("[windows-acl-preflight] unable to inspect " + target + ": " + String(detail).trim());
+      process.exitCode = 1;
+      return;
+    }
+
+    const output = String(result.stdout || "") + "\n" + String(result.stderr || "");
+    if (/Low Mandatory Level\\s*:/i.test(output)) {
+      lowIntegrityPaths.push(target);
+    }
   }
-  if (result.status === 23) {
-    if (result.stdout) process.stderr.write(result.stdout);
+
+  if (lowIntegrityPaths.length) {
+    for (const target of lowIntegrityPaths) {
+      console.error("[windows-acl-preflight] LOW_INTEGRITY: " + target);
+    }
     console.error(
       [
         "",
@@ -103,13 +77,6 @@ exit 0
         "The packaged Squirrel installer uses a separate per-user LocalAppData installation directory."
       ].join("\n")
     );
-    process.exitCode = 1;
-    return;
-  }
-  if (result.status !== 0) {
-    if (result.stdout) process.stderr.write(result.stdout);
-    if (result.stderr) process.stderr.write(result.stderr);
-    console.error("[windows-acl-preflight] unable to verify ACL integrity labels; refusing to launch Electron.");
     process.exitCode = 1;
     return;
   }
