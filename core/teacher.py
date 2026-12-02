@@ -117,9 +117,10 @@ class Teacher:
             }
         if isinstance(observation, dict):
             result = dict(observation)
+            is_workspace_read = observation.get("operation") == "workspace_read"
             for key, value in list(result.items()):
                 if isinstance(value, str):
-                    result[key] = value[:1000]
+                    result[key] = value[:12000 if is_workspace_read and key == "content" else 1000]
             return result
         if isinstance(observation, str):
             return observation[:1500]
