@@ -7,7 +7,8 @@ import {
   Upload, X
 } from "lucide-react";
 import { MarkdownContent } from "./components/MarkdownContent";
-import type { AppInfo, ChatStreamEvent, ModelRecord } from "./types";
+import { ProviderManager } from "./components/ProviderManager";
+import type { AppInfo, ChatStreamEvent, ModelRecord, ProviderEditorInput, ProviderSummary } from "./types";
 
 const STORAGE_PREFIX = "study-agent.desktop.v1.";
 const MAX_FILE_COUNT = 8;
@@ -110,6 +111,8 @@ export default function App() {
   const [conversations, setConversations] = useState<LocalConversation[]>(initial.conversations);
   const [activeId, setActiveId] = useState<string | null>(initial.activeId);
   const [models, setModels] = useState<ModelRecord[]>([]);
+  const [providers, setProviders] = useState<ProviderSummary[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
   const [health, setHealth] = useState<"starting" | "online" | "offline">("starting");
   const [healthMessage, setHealthMessage] = useState("正在连接本地 Python 服务…");
@@ -132,6 +135,15 @@ export default function App() {
 
   const currentConversation = conversations.find((item) => item.id === activeId) || null;
   const selectedModelRecord = models.find((item) => item.id === selectedModel);
+  const providerOptions = useMemo(() => {
+    const items = new Map<string, string>();
+    for (const provider of providers) items.set(provider.id, provider.displayName || provider.id);
+    for (const model of models) {
+      if (model.provider && !items.has(model.provider)) items.set(model.provider, model.provider);
+    }
+    return Array.from(items, ([id, label]) => ({ id, label }));
+  }, [models, providers]);
+  const selectedProviderModels = models.filter((item) => item.provider === selectedProvider);
   const canSend = Boolean(prompt.trim()) && Boolean(selectedModel) && health === "online" && !running;
 
   useEffect(() => { activeConversation.current = activeId; }, [activeId]);
@@ -157,6 +169,26 @@ export default function App() {
     setModels(next);
     setSelectedModel((previous) => next.some((item) => item.id === previous) ? previous : (next[0]?.id || ""));
   }, []);
+
+  const loadProviders = useCallback(async () => {
+    const next = await window.studyAgent.getProviders();
+    setProviders(next);
+  }, []);
+
+  useEffect(() => {
+    void loadProviders().catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)));
+  }, [loadProviders]);
+
+  useEffect(() => {
+    const current = selectedModelRecord?.provider;
+    if (current && current !== selectedProvider) {
+      setSelectedProvider(current);
+      return;
+    }
+    if (!selectedProvider || !providerOptions.some((item) => item.id === selectedProvider)) {
+      setSelectedProvider(current || providerOptions[0]?.id || "");
+    }
+  }, [providerOptions, selectedModelRecord?.provider, selectedProvider]);
 
   const checkHealth = useCallback(async () => {
     try {
@@ -408,6 +440,22 @@ export default function App() {
     }
   }, [loadModels]);
 
+  const saveProvider = useCallback(async (input: ProviderEditorInput) => {
+    if (running) throw new Error("当前有任务正在运行，请等待任务完成后再修改 Provider。");
+    await window.studyAgent.saveProvider(input);
+    await window.studyAgent.restartBackend();
+    await loadProviders();
+    await refreshProviderModels();
+  }, [loadProviders, refreshProviderModels, running]);
+
+  const deleteProvider = useCallback(async (providerId: string) => {
+    if (running) throw new Error("当前有任务正在运行，请等待任务完成后再删除 Provider。");
+    await window.studyAgent.deleteProvider(providerId);
+    await window.studyAgent.restartBackend();
+    await loadProviders();
+    await refreshProviderModels();
+  }, [loadProviders, refreshProviderModels, running]);
+
   const deleteConversation = useCallback((id: string) => {
     if (running) return;
     const target = conversations.find((item) => item.id === id);
@@ -523,9 +571,34 @@ export default function App() {
             <div className={"connection-pill " + health}><span className="health-dot"></span>{health === "online" ? "本地服务正常" : health === "starting" ? "服务启动中" : "服务离线"}</div>
             <div className="model-selector-wrap">
               <Cloud size={15} />
-              <select value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!models.length || running}>
-                {models.length === 0 && <option value="">没有可用模型</option>}
-                {models.map((model) => <option value={model.id} key={model.id}>{(model.display_name || model.id) + (model.pricing_unknown ? " · 费用未知" : "")}</option>)}
+              <select
+                aria-label="选择模型提供商"
+                className="provider-select"
+                value={selectedProvider}
+                onChange={(event) => {
+                  const providerId = event.target.value;
+                  setSelectedProvider(providerId);
+                  const first = models.find((item) => item.provider === providerId);
+                  setSelectedModel(first?.id || "");
+                }}
+                disabled={!providerOptions.length || running}
+              >
+                {providerOptions.length === 0 && <option value="">没有 Provider</option>}
+                {providerOptions.map((provider) => <option value={provider.id} key={provider.id}>{provider.label}</option>)}
+              </select>
+              <select
+                aria-label="选择模型"
+                className="model-select"
+                value={selectedModel}
+                onChange={(event) => setSelectedModel(event.target.value)}
+                disabled={!selectedProviderModels.length || running}
+              >
+                {selectedProviderModels.length === 0 && <option value="">未发现模型</option>}
+                {selectedProviderModels.map((model) => (
+                  <option value={model.id} key={model.id}>
+                    {(model.display_name || model.id).split(" · ")[0] + (model.pricing_unknown ? " · 费用未知" : "")}
+                  </option>
+                ))}
               </select>
               <button className="icon-button tiny" title="刷新 Provider 模型列表" onClick={() => void refreshProviderModels()} disabled={refreshingModels || running}><RefreshCw size={14} className={refreshingModels ? "spin" : ""} /></button>
             </div>
@@ -624,13 +697,19 @@ export default function App() {
             </div>
             <div className="settings-section">
               <h3><Cloud size={16} /> 模型与 Provider</h3>
-              <p>Provider API Key 保存在本机用户配置目录，不会暴露给网页渲染进程。</p>
-              <div className="path-row"><code>{appInfo?.configFile || "读取配置路径中…"}</code><button onClick={() => void openFolder("config-file")}>打开配置文件</button></div>
+              <p>在这里添加 API 提供商。API Key 仅在编辑时输入，列表不会回显密钥；模型由 Agent 自动发现，不需要写入 providers.json。</p>
+              <ProviderManager
+                providers={providers}
+                disabled={running || refreshingModels}
+                onSave={saveProvider}
+                onDelete={deleteProvider}
+              />
+              <div className="path-row"><code>{appInfo?.configFile || "读取配置路径中…"}</code><button onClick={() => void openFolder("config-file")}>高级：打开配置文件</button></div>
               <div className="settings-actions">
                 <button onClick={() => void openFolder("config")}><Folder size={15} /> 打开配置目录</button>
-                <button onClick={() => void refreshProviderModels()} disabled={refreshingModels}><RefreshCw size={15} className={refreshingModels ? "spin" : ""} /> 刷新模型目录</button>
+                <button onClick={() => void refreshProviderModels()} disabled={refreshingModels || running}><RefreshCw size={15} className={refreshingModels ? "spin" : ""} /> 重新发现模型</button>
               </div>
-              <div className="settings-tip">编辑 providers.json 后，先点击“重启 Python 后端”，再刷新模型目录。Provider 配置在服务启动时读取；首次启动时文件为空，需要添加至少一个 OpenAI-compatible Provider 和 Model。</div>
+              <div className="settings-tip">保存或删除 Provider 后会自动重启 Python Backend 并刷新模型目录。直接在 JSON 文件中修改时，仍需手动重启 Backend。</div>
             </div>
             <div className="settings-section">
               <h3><HardDrive size={16} /> 本地存储</h3>

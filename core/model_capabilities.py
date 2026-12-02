@@ -36,9 +36,10 @@ class ModelCapabilityCache:
         # Hash credentials into the identity so accounts with different permissions
         # cannot accidentally share capabilities. The secret itself is never persisted.
         headers = provider.get("headers", {})
+        key_header = str(provider.get("api_key_header", "Authorization") or "Authorization")
         auth_identity = provider.get("api_key", "")
         if not auth_identity and isinstance(headers, dict):
-            auth_identity = headers.get("Authorization", "")
+            auth_identity = headers.get(key_header, "") or headers.get("Authorization", "")
         identity = "\0".join((
             provider_name,
             str(provider.get("base_url", "")).rstrip("/"),
@@ -175,7 +176,8 @@ class ModelCapabilityCache:
                 headers = {"Accept": "application/json"}
                 if isinstance(raw_headers, dict):
                     headers.update({str(k): str(v) for k, v in raw_headers.items()})
-                auth_identity = provider.get("api_key", "") or headers.get("Authorization", "")
+                key_header = str(provider.get("api_key_header", "Authorization") or "Authorization")
+                auth_identity = provider.get("api_key", "") or headers.get(key_header, "") or headers.get("Authorization", "")
                 provider_cache_key = hashlib.sha256("\0".join((
                     provider_name,
                     base_url,
@@ -184,8 +186,13 @@ class ModelCapabilityCache:
                 if provider_cache_key not in provider_catalogs:
                     error_type = None
                     try:
-                        if "Authorization" not in headers and provider.get("api_key"):
-                            headers["Authorization"] = "Bearer " + str(provider["api_key"])
+                        api_key = str(provider.get("api_key", "") or "")
+                        if api_key:
+                            headers[key_header] = (
+                                "Bearer " + api_key
+                                if key_header.casefold() == "authorization"
+                                else api_key
+                            )
                         request = urllib.request.Request(base_url + "/models", headers=headers, method="GET")
                         timeout = min(max(int(provider.get("timeout", 30)), 3), 15)
                         with urllib.request.urlopen(request, timeout=timeout) as response:

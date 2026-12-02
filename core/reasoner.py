@@ -56,6 +56,7 @@ class OpenAICompatibleClient(ModelClient):
         timeout: int = 120,
         headers: dict[str, str] | None = None,
         *,
+        api_key_header: str = "Authorization",
         provider_name: str = "unknown",
         usage_recorder=None,
         pricing_usd_per_million: dict[str, Any] | None = None,
@@ -65,6 +66,7 @@ class OpenAICompatibleClient(ModelClient):
         self.model = model
         self.timeout = timeout
         self.headers = dict(headers or {})
+        self.api_key_header = str(api_key_header or "Authorization")
         self.provider_name = str(provider_name or "unknown")
         self.usage_recorder = usage_recorder
         self.pricing_usd_per_million = dict(pricing_usd_per_million or {})
@@ -125,11 +127,17 @@ class OpenAICompatibleClient(ModelClient):
             payload["reasoning_effort"] = reasoning_effort
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        request_headers = {"Content-Type": "application/json", **self.headers}
+        if self.api_key:
+            if self.api_key_header.casefold() == "authorization":
+                request_headers["Authorization"] = f"Bearer {self.api_key}"
+            else:
+                request_headers[self.api_key_header] = self.api_key
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
             method="POST",
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}", **self.headers},
+            headers=request_headers,
         )
         started_at = time.perf_counter()
         try:
