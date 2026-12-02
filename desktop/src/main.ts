@@ -610,9 +610,11 @@ async function saveProviderConfig(input: ProviderEditorInput): Promise<void> {
   const oldHeader = String(provider.api_key_header || Object.keys(headers).find((name) =>
     ["api-key", "x-api-key"].includes(name.toLowerCase())
   ) || "Authorization");
-  const existingHeaderValue = Object.entries(headers).find(([name]) =>
+  const existingHeaderEntry = Object.entries(headers).find(([name]) =>
     name.toLowerCase() === oldHeader.toLowerCase()
-  )?.[1];
+  );
+  const existingHeaderName = existingHeaderEntry?.[0] || oldHeader;
+  const existingHeaderValue = existingHeaderEntry?.[1];
   const hasStoredKey = Boolean(
     String(provider.api_key || "") ||
     (typeof existingHeaderValue === "string" && existingHeaderValue.length > 0)
@@ -623,7 +625,7 @@ async function saveProviderConfig(input: ProviderEditorInput): Promise<void> {
   }
   if (input.clearApiKey) {
     delete provider.api_key;
-    delete headers[oldHeader];
+    delete headers[existingHeaderName];
     for (const name of Object.keys(headers)) {
       if (["authorization", "api-key", "x-api-key"].includes(name.toLowerCase())) delete headers[name];
     }
@@ -634,10 +636,10 @@ async function saveProviderConfig(input: ProviderEditorInput): Promise<void> {
   if (validated.apiKeyHeader !== "Authorization") {
     if (effectiveKey) headers[validated.apiKeyHeader] = effectiveKey;
     provider.api_key_header = validated.apiKeyHeader;
-    if (oldHeader !== "Authorization" && oldHeader !== validated.apiKeyHeader) delete headers[oldHeader];
+    if (oldHeader.toLowerCase() !== validated.apiKeyHeader.toLowerCase()) delete headers[existingHeaderName];
   } else {
     delete provider.api_key_header;
-    if (oldHeader !== "Authorization") delete headers[oldHeader];
+    if (oldHeader.toLowerCase() !== "authorization") delete headers[existingHeaderName];
   }
   provider.type = "openai_compatible";
   provider.base_url = validated.baseUrl;
