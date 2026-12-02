@@ -123,7 +123,7 @@ async function ensureUserDirectories(): Promise<void> {
         });
       }
     } catch (error) {
-      appendBackendLog("[desktop] previous data migration skipped: " + String(error) + "\\n");
+      appendBackendLog("[desktop] previous data migration skipped: " + String(error) + "\n");
     }
   }
 
@@ -722,10 +722,10 @@ async function removeProviderConfig(providerId: string): Promise<void> {
 function workspaceRegistryKey(username: string, taskId: string): string {
   const user = String(username || "").trim().toLowerCase();
   const task = String(taskId || "").trim();
-  if (!/^[\\p{L}\\p{N}._-]{1,64}$/u.test(user) || !task || task.length > 128 || /[\\x00-\\x1f]/.test(task)) {
+  if (!/^[\p{L}\p{N}._-]{1,64}$/u.test(user) || !task || task.length > 128 || /[\x00-\x1f]/.test(task)) {
     throw new Error("对话工作区标识无效。");
   }
-  return user + "\\u0000" + task;
+  return user + "\u0000" + task;
 }
 
 function containsPath(parent: string, child: string): boolean {
@@ -757,7 +757,7 @@ async function validateWorkspaceDirectory(value: string): Promise<string> {
 async function persistWorkspaceRegistry(): Promise<void> {
   const temporary = workspaceRegistryFile + ".tmp-" + randomBytes(6).toString("hex");
   try {
-    await fs.writeFile(temporary, JSON.stringify(workspaceRegistry, null, 2) + "\\n", {
+    await fs.writeFile(temporary, JSON.stringify(workspaceRegistry, null, 2) + "\n", {
       encoding: "utf-8",
       mode: 0o600,
       flag: "wx"
@@ -820,7 +820,7 @@ async function saveZoomFactor(value: unknown): Promise<number> {
   }
   const temporary = uiPreferencesFile + ".tmp-" + randomBytes(6).toString("hex");
   try {
-    await fs.writeFile(temporary, JSON.stringify({ zoomFactor: uiZoomFactor }, null, 2) + "\\n", {
+    await fs.writeFile(temporary, JSON.stringify({ zoomFactor: uiZoomFactor }, null, 2) + "\n", {
       encoding: "utf-8",
       mode: 0o600,
       flag: "wx"
