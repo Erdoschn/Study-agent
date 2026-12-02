@@ -16,7 +16,7 @@ import { createServer } from "node:net";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ChatRequest, ChatStreamEvent, DesktopCommand } from "./types";
+import type { ChatRequest, ChatStreamEvent, DesktopCommand, ProviderEditorInput, ProviderSummary } from "./types";
 
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
 declare const MAIN_WINDOW_VITE_NAME: string;
@@ -513,6 +513,153 @@ async function restartBackend(): Promise<void> {
   await startBackend();
 }
 
+
+function isPlainRecord(value: unknown): value is Record<string, any> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+async function readProvidersDocument(): Promise<Record<string, any>> {
+  const raw = await fs.readFile(providersFile, "utf-8");
+  const value: unknown = JSON.parse(raw);
+  if (!isPlainRecord(value)) throw new Error("providers.json 顶层必须是 JSON 对象。");
+  if (value.providers !== undefined && !isPlainRecord(value.providers)) {
+    throw new Error("providers.json 的 providers 必须是对象。");
+  }
+  if (value.models !== undefined && !isPlainRecord(value.models)) {
+    throw new Error("providers.json 的 models 必须是对象。");
+  }
+  return value;
+}
+
+async function writeProvidersDocument(value: Record<string, any>): Promise<void> {
+  const temporary = providersFile + ".tmp-" + randomBytes(6).toString("hex");
+  const content = JSON.stringify(value, null, 2) + "\n";
+  try {
+    await fs.writeFile(temporary, content, { encoding: "utf-8", mode: 0o600, flag: "wx" });
+    await fs.rename(temporary, providersFile);
+  } catch (error) {
+    await fs.rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+function summarizeProvider(id: string, provider: Record<string, any>): ProviderSummary {
+  const headers = isPlainRecord(provider.headers) ? provider.headers : {};
+  const inferredHeader = Object.keys(headers).find((name) =>
+    ["api-key", "x-api-key"].includes(name.toLowerCase())
+  ) || "Authorization";
+  return {
+    id,
+    displayName: String(provider.display_name || id),
+    type: String(provider.type || "openai_compatible"),
+    baseUrl: String(provider.base_url || ""),
+    enabled: provider.enabled !== false,
+    apiKeyConfigured: Boolean(
+      (typeof provider.api_key === "string" && provider.api_key.length > 0) ||
+      Object.entries(headers).some(([name, value]) =>
+        ["authorization", "api-key", "x-api-key"].includes(name.toLowerCase()) &&
+        typeof value === "string" && value.length > 0
+      )
+    ),
+    apiKeyHeader: String(provider.api_key_header || inferredHeader)
+  };
+}
+
+async function listProviderSummaries(): Promise<ProviderSummary[]> {
+  const document = await readProvidersDocument();
+  const providers = isPlainRecord(document.providers) ? document.providers : {};
+  return Object.entries(providers)
+    .filter((entry): entry is [string, Record<string, any>] => isPlainRecord(entry[1]))
+    .map(([id, provider]) => summarizeProvider(id, provider))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName));
+}
+
+function validateProviderInput(input: ProviderEditorInput): {
+  id: string; displayName: string; baseUrl: string; apiKey: string; apiKeyHeader: string;
+} {
+  const id = String(input.id || "").trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id)) {
+    throw new Error("Provider ID 必须以字母或数字开头，且只能包含字母、数字、点、下划线和连字符（最多 64 位）。");
+  }
+  const displayName = String(input.displayName || id).trim().slice(0, 80) || id;
+  const baseUrl = String(input.baseUrl || "").trim().replace(/\/+$/, "");
+  let parsed: URL;
+  try { parsed = new URL(baseUrl); } catch { throw new Error("API Base URL 不是有效的网址。"); }
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("API Base URL 只允许 HTTP(S)，不能包含账号、密码、查询参数或片段。");
+  }
+  const apiKey = String(input.apiKey || "");
+  if (apiKey.length > 4096 || /[\r\n]/.test(apiKey)) throw new Error("API Key 格式无效。");
+  const apiKeyHeader = String(input.apiKeyHeader || "Authorization").trim();
+  if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/.test(apiKeyHeader)) {
+    throw new Error("API Key Header 名称无效。");
+  }
+  return { id, displayName, baseUrl, apiKey, apiKeyHeader };
+}
+
+async function saveProviderConfig(input: ProviderEditorInput): Promise<void> {
+  const validated = validateProviderInput(input);
+  const document = await readProvidersDocument();
+  const providers = isPlainRecord(document.providers) ? document.providers : {};
+  const existing = providers[validated.id];
+  if (existing && (!isPlainRecord(existing) || String(existing.type || "openai_compatible").toLowerCase() !== "openai_compatible")) {
+    throw new Error("该 Provider 属于内置集成，不能通过通用编辑器修改。");
+  }
+  const provider: Record<string, any> = isPlainRecord(existing) ? { ...existing } : {};
+  const headers: Record<string, any> = isPlainRecord(provider.headers) ? { ...provider.headers } : {};
+  const oldHeader = String(provider.api_key_header || Object.keys(headers).find((name) =>
+    ["api-key", "x-api-key"].includes(name.toLowerCase())
+  ) || "Authorization");
+  const effectiveKey = input.clearApiKey ? "" : (validated.apiKey || String(provider.api_key || ""));
+  if (validated.apiKeyHeader !== oldHeader && !validated.apiKey && effectiveKey) {
+    throw new Error("修改 API Key Header 时，请重新输入 API Key，以避免丢失原有认证信息。");
+  }
+  if (input.clearApiKey) {
+    delete provider.api_key;
+    if (oldHeader !== "Authorization") delete headers[oldHeader];
+  } else if (validated.apiKey) {
+    provider.api_key = validated.apiKey;
+  }
+  if (validated.apiKeyHeader !== "Authorization") {
+    if (effectiveKey) headers[validated.apiKeyHeader] = effectiveKey;
+    provider.api_key_header = validated.apiKeyHeader;
+    if (oldHeader !== "Authorization" && oldHeader !== validated.apiKeyHeader) delete headers[oldHeader];
+  } else {
+    delete provider.api_key_header;
+    if (oldHeader !== "Authorization") delete headers[oldHeader];
+  }
+  provider.type = "openai_compatible";
+  provider.base_url = validated.baseUrl;
+  provider.display_name = validated.displayName;
+  provider.enabled = Boolean(input.enabled);
+  if (Object.keys(headers).length) provider.headers = headers;
+  else delete provider.headers;
+  if (!effectiveKey && !input.clearApiKey) delete provider.api_key;
+  providers[validated.id] = provider;
+  document.providers = providers;
+  if (!isPlainRecord(document.models)) document.models = {};
+  await writeProvidersDocument(document);
+}
+
+async function removeProviderConfig(providerId: string): Promise<void> {
+  const id = String(providerId || "").trim();
+  const document = await readProvidersDocument();
+  const providers = isPlainRecord(document.providers) ? document.providers : {};
+  const provider = providers[id];
+  if (!isPlainRecord(provider)) throw new Error("找不到该 Provider。");
+  if (String(provider.type || "openai_compatible").toLowerCase() !== "openai_compatible") {
+    throw new Error("内置 Provider 不能通过通用编辑器删除。");
+  }
+  delete providers[id];
+  document.providers = providers;
+  const models = isPlainRecord(document.models) ? document.models : {};
+  for (const [name, model] of Object.entries(models)) {
+    if (isPlainRecord(model) && String(model.provider || "") === id) delete models[name];
+  }
+  document.models = models;
+  await writeProvidersDocument(document);
+}
+
 function registerIpc(): void {
   ipcMain.handle("app:get-info", (event) => {
     assertTrustedSender(event as IpcMainEvent);
@@ -539,6 +686,18 @@ function registerIpc(): void {
     assertTrustedSender(event as IpcMainEvent);
     const payload = await backendJson("/v1/models");
     return Array.isArray(payload?.data) ? payload.data : [];
+  });
+  ipcMain.handle("providers:list", async (event) => {
+    assertTrustedSender(event as IpcMainEvent);
+    return listProviderSummaries();
+  });
+  ipcMain.handle("providers:save", async (event, input: ProviderEditorInput) => {
+    assertTrustedSender(event as IpcMainEvent);
+    await saveProviderConfig(input);
+  });
+  ipcMain.handle("providers:delete", async (event, providerId: string) => {
+    assertTrustedSender(event as IpcMainEvent);
+    await removeProviderConfig(providerId);
   });
   ipcMain.handle("backend:refresh-models", async (event) => {
     assertTrustedSender(event as IpcMainEvent);

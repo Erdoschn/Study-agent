@@ -16,6 +16,26 @@ export interface ModelRecord {
   attachment_mode?: string;
 }
 
+export interface ProviderSummary {
+  id: string;
+  displayName: string;
+  type: string;
+  baseUrl: string;
+  enabled: boolean;
+  apiKeyConfigured: boolean;
+  apiKeyHeader: string;
+}
+
+export interface ProviderEditorInput {
+  id: string;
+  displayName: string;
+  baseUrl: string;
+  apiKey: string;
+  apiKeyHeader: string;
+  enabled: boolean;
+  clearApiKey: boolean;
+}
+
 export interface ChatFile {
   name: string;
   type: string;
@@ -44,7 +64,10 @@ export interface StudyAgentBridge {
   getAppInfo(): Promise<AppInfo>;
   getHealth(): Promise<{ status: string; error?: string; models?: string[]; web_model_enabled?: boolean }>;
   getModels(): Promise<ModelRecord[]>;
-  refreshModels(): Promise<{ status: string; count?: number; providers?: Record<string, { ok: boolean; error?: string }> }>;
+  getProviders(): Promise<ProviderSummary[]>;
+  saveProvider(input: ProviderEditorInput): Promise<void>;
+  deleteProvider(providerId: string): Promise<void>;
+  refreshModels(): Promise<{ status: string; count?: number; providers?: Record<string, { ok: boolean; count?: number; added?: number; error?: string }> }>;
   getCacheInfo(): Promise<{ server?: { bytes?: number; items?: number } }>;
   clearCache(): Promise<{ cleared: boolean; error?: string }>;
   startChat(request: ChatRequest): Promise<void>;

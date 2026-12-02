@@ -5,13 +5,17 @@ import type {
   ChatStreamEvent,
   DesktopCommand,
   ModelRecord,
-  StudyAgentBridge
+  StudyAgentBridge,
+  ProviderEditorInput
 } from "./types";
 
 const bridge: StudyAgentBridge = {
   getAppInfo: () => ipcRenderer.invoke("app:get-info") as Promise<AppInfo>,
   getHealth: () => ipcRenderer.invoke("backend:health"),
   getModels: () => ipcRenderer.invoke("backend:models") as Promise<ModelRecord[]>,
+  getProviders: () => ipcRenderer.invoke("providers:list"),
+  saveProvider: (input: ProviderEditorInput) => ipcRenderer.invoke("providers:save", input),
+  deleteProvider: (providerId: string) => ipcRenderer.invoke("providers:delete", providerId),
   refreshModels: () => ipcRenderer.invoke("backend:refresh-models"),
   getCacheInfo: () => ipcRenderer.invoke("backend:cache-info"),
   clearCache: () => ipcRenderer.invoke("backend:clear-cache"),
