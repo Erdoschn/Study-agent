@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
 import {
   Activity, AlertCircle, ArrowDown, Check, Clipboard, Cloud, File, FileText,
-  Folder, GraduationCap, HardDrive, LoaderCircle, MessageSquare, Paperclip,
+  Folder, FolderOpen, GraduationCap, HardDrive, LoaderCircle, MessageSquare, Paperclip,
   PanelLeft, Plus, RefreshCw, Send, Settings2, ShieldCheck, Sparkles, Square, Trash2,
   Upload, X
 } from "lucide-react";
@@ -30,6 +30,7 @@ interface LocalConversation {
   title: string;
   createdAt: number;
   messages: LocalMessage[];
+  workspacePath?: string;
 }
 
 function storageKey(username: string): string {
@@ -116,6 +117,7 @@ export default function App() {
   const [selectedModel, setSelectedModel] = useState("");
   const [health, setHealth] = useState<"starting" | "online" | "offline">("starting");
   const [healthMessage, setHealthMessage] = useState("正在连接本地 Python 服务…");
+  const [zoomFactor, setZoomFactor] = useState(1);
   const [running, setRunning] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -134,6 +136,8 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const currentConversation = conversations.find((item) => item.id === activeId) || null;
+  const currentWorkspacePath = currentConversation?.workspacePath || "";
+  const workspaceLabel = currentWorkspacePath.split(/[\\/]/).filter(Boolean).at(-1) || "设置工作区";
   const selectedModelRecord = models.find((item) => item.id === selectedModel);
   const providerOptions = useMemo(() => {
     const items = new Map<string, string>();
@@ -147,6 +151,27 @@ export default function App() {
   const canSend = Boolean(prompt.trim()) && Boolean(selectedModel) && health === "online" && !running;
 
   useEffect(() => { activeConversation.current = activeId; }, [activeId]);
+
+  useEffect(() => {
+    void window.studyAgent.getZoomFactor()
+      .then((value) => setZoomFactor(Number(value) || 1))
+      .catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)));
+  }, []);
+
+  useEffect(() => {
+    if (!activeId) return;
+    let cancelled = false;
+    void window.studyAgent.getWorkspace(username, activeId).then((workspacePath) => {
+      if (cancelled) return;
+      setConversations((items) => items.map((item) =>
+        item.id === activeId ? { ...item, workspacePath: workspacePath || undefined } : item
+      ));
+    }).catch((reason) => {
+      if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+    });
+    return () => { cancelled = true; };
+  }, [activeId, username]);
+
 
   useEffect(() => {
     try {
@@ -337,6 +362,10 @@ export default function App() {
       setSettingsOpen(true);
       return;
     }
+    if (files.length && !currentConversation?.workspacePath) {
+      setError("上传课件前，请先点击顶部的“设置工作区”，选择当前对话的文件夹。课件原件会保存在工作区的 materials/ 中。");
+      return;
+    }
     if (files.some(isImageFile)) {
       setError("当前 API-only 模式不支持图片作为视觉输入。请移除图片附件。");
       return;
@@ -393,7 +422,7 @@ export default function App() {
       const history = [...conversation.messages, userMessage]
         .filter((message) => message.role === "user" || message.done)
         .map((message) => ({ role: message.role, content: message.content }));
-      await window.studyAgent.startChat({
+      const completion = await window.studyAgent.startChat({
         requestId,
         username,
         taskId: targetId,
@@ -402,6 +431,22 @@ export default function App() {
         messages: history,
         files: filePayload
       });
+      // The IPC return value is authoritative for the final response. Streaming
+      // delta events remain useful for live rendering, but must not be the only
+      // way the completed message reaches React.
+      setConversations((items) => items.map((item) => {
+        if (item.id !== targetId) return item;
+        const next = [...item.messages];
+        const assistantIndex = next.findIndex((message) => message.id === assistantMessage.id);
+        if (assistantIndex < 0) return item;
+        const current = next[assistantIndex];
+        const content = completion.content || current.content;
+        const errorSuffix = completion.error
+          ? (content ? "\\n\\n" : "") + "⚠️ " + completion.error
+          : "";
+        next[assistantIndex] = { ...current, content: content + errorSuffix, done: true };
+        return { ...item, messages: next };
+      }));
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : String(reason);
       setConversations((items) => items.map((item) => {
@@ -418,11 +463,71 @@ export default function App() {
         return { ...item, messages: next };
       }));
     } finally {
+      // The IPC promise resolves only after the main process has consumed a
+      // terminal SSE frame. Mark the message complete here as a second guard
+      // in case the corresponding Renderer event was queued behind the IPC reply.
+      setConversations((items) => items.map((item) => {
+        if (item.id !== targetId) return item;
+        const next = [...item.messages];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant" && !last.done) {
+          next[next.length - 1] = { ...last, done: true };
+        }
+        return { ...item, messages: next };
+      }));
       activeRequest.current = null;
       setRunning(false);
       inputRef.current?.focus();
     }
   }, [currentConversation, files, health, prompt, running, selectedModel, selectedModelRecord, username]);
+
+  const chooseWorkspace = useCallback(async () => {
+    if (running || !currentConversation) return;
+    setError("");
+    try {
+      const selected = await window.studyAgent.selectWorkspace(username, currentConversation.id);
+      if (!selected) return;
+      setConversations((items) => items.map((item) =>
+        item.id === currentConversation.id ? { ...item, workspacePath: selected } : item
+      ));
+      setNotice("已为当前对话设置工作区：" + selected);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [currentConversation, running, username]);
+
+  const clearWorkspace = useCallback(async () => {
+    if (running || !currentConversation || !currentWorkspacePath) return;
+    if (!window.confirm("取消当前对话的工作区绑定？已保存的课件和生成文件不会被删除。")) return;
+    try {
+      await window.studyAgent.clearWorkspace(username, currentConversation.id);
+      setConversations((items) => items.map((item) =>
+        item.id === currentConversation.id ? { ...item, workspacePath: undefined } : item
+      ));
+      setNotice("已解除当前对话的工作区绑定；文件保留在原文件夹中。");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [currentConversation, currentWorkspacePath, running, username]);
+
+  const openWorkspace = useCallback(async () => {
+    if (!currentConversation || !currentWorkspacePath) return;
+    try {
+      await window.studyAgent.openWorkspace(username, currentConversation.id);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [currentConversation, currentWorkspacePath, username]);
+
+  const changeZoom = useCallback(async (delta: number) => {
+    try {
+      const next = Math.max(0.8, Math.min(1.5, Math.round((zoomFactor + delta) * 10) / 10));
+      const saved = await window.studyAgent.setZoomFactor(next);
+      setZoomFactor(saved);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [zoomFactor]);
 
   const refreshProviderModels = useCallback(async () => {
     setRefreshingModels(true);
@@ -568,6 +673,32 @@ export default function App() {
           <button className="icon-button sidebar-toggle" title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} onClick={() => setSidebarCollapsed((value) => !value)}><PanelLeft size={18} /></button>
           <div className="topbar-title"><div className="eyebrow">LEARNING ASSISTANT</div><strong>{currentConversation?.title || "新对话"}</strong></div>
           <div className="topbar-actions">
+            <div className="workspace-control">
+              <button
+                className={"workspace-button" + (currentWorkspacePath ? " configured" : "")}
+                title={currentWorkspacePath || "为当前对话选择一个可读写工作区"}
+                onClick={() => void chooseWorkspace()}
+                disabled={running || !currentConversation}
+              >
+                <Folder size={14} />
+                <span>{workspaceLabel}</span>
+              </button>
+              {currentWorkspacePath && (
+                <>
+                  <button className="icon-button tiny" title="在文件管理器中打开工作区" onClick={() => void openWorkspace()}>
+                    <FolderOpen size={14} />
+                  </button>
+                  <button className="icon-button tiny" title="解除工作区绑定" onClick={() => void clearWorkspace()} disabled={running}>
+                    <X size={13} />
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="zoom-control" title="调整全局字体与界面大小">
+              <button className="zoom-button" aria-label="缩小界面" onClick={() => void changeZoom(-0.1)} disabled={zoomFactor <= 0.8}>A−</button>
+              <span>{Math.round(zoomFactor * 100)}%</span>
+              <button className="zoom-button" aria-label="放大界面" onClick={() => void changeZoom(0.1)} disabled={zoomFactor >= 1.5}>A+</button>
+            </div>
             <div className={"connection-pill " + health}><span className="health-dot"></span>{health === "online" ? "本地服务正常" : health === "starting" ? "服务启动中" : "服务离线"}</div>
             <div className="model-selector-wrap">
               <Cloud size={15} />
@@ -679,7 +810,7 @@ export default function App() {
               </div>
             </div>
           </div>
-          <div className="composer-footnote"><ShieldCheck size={13} /> 本地界面通过受控 IPC 访问 Agent。文档附件会在本机提取文字；当前 API-only 模式不支持图片视觉输入。</div>
+          <div className="composer-footnote"><ShieldCheck size={13} /> {currentWorkspacePath ? "Agent 仅可在当前对话工作区内读取和写入文件；课件原件保存在 materials/，生成文件默认保存在 outputs/。" : "设置工作区后，Agent 才能读取课件、保存讲义和写入文件。"} 文档内容在本机提取；当前 API-only 模式尚不支持图片视觉输入。</div>
         </div>
       </main>
 
@@ -719,7 +850,7 @@ export default function App() {
                 <button onClick={() => void exportHistory()}><ArrowDown size={15} /> 导出当前 Profile 历史</button>
                 <button onClick={() => void importHistory()}><Upload size={15} /> 导入历史文件</button>
               </div>
-              <div className="settings-tip">聊天记录保存在 Electron 本地存储；学习知识图谱保存在独立 SQLite 数据目录。不同用户名的学习数据相互隔离。</div>
+              <div className="settings-tip">聊天记录保存在 Electron 本地存储；学习知识图谱保存在独立 SQLite 数据目录。不同用户名的学习数据相互隔离。工作区按“Profile + 对话”绑定，解除绑定不会删除实际文件。</div>
             </div>
             <div className="settings-section">
               <h3><RefreshCw size={16} /> 服务维护</h3>

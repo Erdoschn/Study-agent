@@ -40,6 +40,18 @@ Provider configuration is separate between the two profiles. Add a Provider once
 
 The development Electron main process starts `examples.study_agent_unified_api` using the active Python environment. The packaged app instead starts the PyInstaller backend executable. Both run the same Python source, but packaging-specific behavior still requires a packaged smoke test.
 
+## Conversation workspaces and display scaling
+
+Each conversation can be bound to its own user-selected folder from the folder control in the chat header. The binding is stored by Profile + conversation ID and restored when the conversation is reopened.
+
+- Uploaded course materials are copied into the workspace's `materials/` folder.
+- The Agent can list the workspace, read text/PDF/Office documents, create subfolders, and write text files through restricted tools.
+- Generated notes, handouts, and code should be saved under `outputs/` by default.
+- Tool paths are relative to the selected workspace. Absolute paths, parent traversal, `.git`, and paths escaping through symlinks are rejected. Shell and arbitrary code execution are not exposed.
+- Choosing another workspace does not move or delete the previous folder. Clearing a binding also leaves the files untouched.
+
+The `A− / percentage / A+` controls in the chat header scale the entire desktop interface, including text, Markdown, code blocks, and dialogs. The 80%–150% setting is saved in the current Electron user profile and restored on the next launch.
+
 ## Windows workspace and ACL safety
 
 The Windows development commands run a read-only ACL preflight before Electron starts or the Windows package is built:

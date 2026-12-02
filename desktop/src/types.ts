@@ -42,6 +42,11 @@ export interface ChatFile {
   bytes: ArrayBuffer;
 }
 
+export interface ChatCompletionResult {
+  content: string;
+  error?: string;
+}
+
 export interface ChatRequest {
   requestId: string;
   username: string;
@@ -62,6 +67,12 @@ export type DesktopCommand = "new-chat" | "open-settings";
 
 export interface StudyAgentBridge {
   getAppInfo(): Promise<AppInfo>;
+  getWorkspace(username: string, taskId: string): Promise<string | null>;
+  selectWorkspace(username: string, taskId: string): Promise<string | null>;
+  clearWorkspace(username: string, taskId: string): Promise<void>;
+  openWorkspace(username: string, taskId: string): Promise<void>;
+  getZoomFactor(): Promise<number>;
+  setZoomFactor(value: number): Promise<number>;
   getHealth(): Promise<{ status: string; error?: string; models?: string[]; web_model_enabled?: boolean }>;
   getModels(): Promise<ModelRecord[]>;
   getProviders(): Promise<ProviderSummary[]>;
@@ -70,7 +81,7 @@ export interface StudyAgentBridge {
   refreshModels(): Promise<{ status: string; count?: number; providers?: Record<string, { ok: boolean; count?: number; added?: number; error?: string }> }>;
   getCacheInfo(): Promise<{ server?: { bytes?: number; items?: number } }>;
   clearCache(): Promise<{ cleared: boolean; error?: string }>;
-  startChat(request: ChatRequest): Promise<void>;
+  startChat(request: ChatRequest): Promise<ChatCompletionResult>;
   cancelChat(requestId: string): Promise<void>;
   openLocation(location: "config" | "data" | "logs" | "config-file"): Promise<string>;
   exportHistory(payload: string): Promise<{ cancelled: boolean; path?: string }>;

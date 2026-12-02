@@ -47,6 +47,10 @@ let configDir = "";
 let dataDir = "";
 let logFile = "";
 let providersFile = "";
+let workspaceRegistryFile = "";
+let uiPreferencesFile = "";
+let workspaceRegistry: Record<string, string> = {};
+let uiZoomFactor = 1;
 let isQuitting = false;
 const activeRequests = new Map<string, AbortController>();
 
@@ -71,11 +75,37 @@ async function ensureUserDirectories(): Promise<void> {
   const logsDir = path.join(userData, "logs");
   logFile = path.join(logsDir, "backend.log");
   providersFile = path.join(configDir, "providers.json");
+  workspaceRegistryFile = path.join(dataDir, "conversation-workspaces.json");
+  uiPreferencesFile = path.join(configDir, "ui-preferences.json");
   await Promise.all([
     fs.mkdir(configDir, { recursive: true }),
     fs.mkdir(dataDir, { recursive: true }),
     fs.mkdir(logsDir, { recursive: true })
   ]);
+
+  try {
+    const raw = await fs.readFile(workspaceRegistryFile, "utf-8");
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      workspaceRegistry = Object.fromEntries(
+        Object.entries(parsed).filter(([key, value]) =>
+          typeof key === "string" && typeof value === "string" && value.length <= 4096
+        )
+      );
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      appendBackendLog("[desktop] workspace registry could not be loaded; existing data was left untouched.\\n");
+    }
+  }
+  try {
+    const raw = await fs.readFile(uiPreferencesFile, "utf-8");
+    const parsed = JSON.parse(raw);
+    const value = Number(parsed?.zoomFactor);
+    if (Number.isFinite(value)) uiZoomFactor = Math.max(0.8, Math.min(1.5, Math.round(value * 10) / 10));
+  } catch {
+    // First launch uses the default 100% zoom.
+  }
 
   // A development checkout may already contain the old runtime databases.
   // Copy them once, and only when the desktop data folder is still empty.
@@ -93,7 +123,7 @@ async function ensureUserDirectories(): Promise<void> {
         });
       }
     } catch (error) {
-      appendBackendLog("[desktop] previous data migration skipped: " + String(error) + "\\n");
+      appendBackendLog("[desktop] previous data migration skipped: " + String(error) + "\n");
     }
   }
 
@@ -326,7 +356,13 @@ function sendChatEvent(sender: Electron.WebContents, payload: ChatStreamEvent): 
   if (!sender.isDestroyed()) sender.send("chat:event", payload);
 }
 
-function emitSseFrame(frame: string, requestId: string, sender: Electron.WebContents): boolean {
+function emitSseFrame(
+  frame: string,
+  requestId: string,
+  sender: Electron.WebContents,
+  appendContent?: (text: string) => void,
+  observeStatus?: (text: string) => void
+): boolean {
   const data = frame
     .split(/\r?\n/)
     .filter((line) => line.startsWith("data:"))
@@ -341,17 +377,25 @@ function emitSseFrame(frame: string, requestId: string, sender: Electron.WebCont
   } catch {
     return false;
   }
-  const delta = payload?.choices?.[0]?.delta || {};
+  const choice = payload?.choices?.[0] || {};
+  const delta = choice.delta || {};
   if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
     sendChatEvent(sender, { requestId, type: "status", text: delta.reasoning_content });
+    observeStatus?.(delta.reasoning_content);
   }
   if (typeof delta.content === "string" && delta.content) {
     sendChatEvent(sender, { requestId, type: "delta", text: delta.content });
+    appendContent?.(delta.content);
   }
-  return false;
+  // Treat a provider/backend finish_reason as terminal too. This avoids
+  // waiting indefinitely for a separate [DONE] frame or TCP close.
+  return choice.finish_reason !== undefined && choice.finish_reason !== null;
 }
 
-async function runChat(event: IpcMainEvent, request: ChatRequest): Promise<void> {
+async function runChat(
+  event: IpcMainEvent,
+  request: ChatRequest
+): Promise<{ content: string; error?: string }> {
   assertTrustedSender(event);
   if (!backendReady) throw new Error("Study Agent 后端尚未就绪。");
   if (!request || typeof request !== "object") throw new Error("聊天请求无效。");
@@ -378,12 +422,18 @@ async function runChat(event: IpcMainEvent, request: ChatRequest): Promise<void>
   if (totalBytes > MAX_FILE_BYTES) throw new Error("附件总大小超过 48 MiB。");
   const lastUser = [...request.messages].reverse().find((message) => message.role === "user");
   if (!lastUser || !String(lastUser.content || "").trim()) throw new Error("请先输入问题。");
+  const workspacePath = await getConversationWorkspacePath(request.username, request.taskId);
+  if (files.length && !workspacePath) {
+    throw new Error("上传课件前，请先为当前对话设置工作区。");
+  }
   const controller = new AbortController();
   activeRequests.set(request.requestId, controller);
+  let collectedContent = "";
 
   const bodyPayload = {
     username: request.username,
     task_id: request.taskId,
+    ...(workspacePath ? { workspace_path: workspacePath } : {}),
     model: request.model,
     allow_unknown_cost: Boolean(request.allowUnknownCost),
     messages: request.messages,
@@ -431,29 +481,72 @@ async function runChat(event: IpcMainEvent, request: ChatRequest): Promise<void>
     const decoder = new TextDecoder();
     let buffer = "";
     let streamDone = false;
+    let agentCompletedAt = 0;
+    const observeStatus = (text: string) => {
+      if (text.includes("Agent 完成") && !agentCompletedAt) {
+        agentCompletedAt = Date.now();
+      }
+    };
     while (!streamDone) {
-      const result = await reader.read();
+      const remainingWatchdogMs = agentCompletedAt
+        ? 30_000 - (Date.now() - agentCompletedAt)
+        : 5 * 60_000;
+      if (remainingWatchdogMs <= 0) {
+        throw new Error("Agent 已完成，但 Python 后端未返回最终结束帧。请重启 Python backend 后重试。");
+      }
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await Promise.race([
+          reader.read(),
+          new Promise<never>((_resolve, reject) => {
+            watchdog = setTimeout(() => reject(new Error(
+              agentCompletedAt
+                ? "Agent 已完成，但最终响应流没有结束。请重启 Python backend 后重试。"
+                : "等待 Agent 响应超时。请检查 Python backend 日志或重试。"
+            )), remainingWatchdogMs);
+          })
+        ]);
+      } finally {
+        if (watchdog) clearTimeout(watchdog);
+      }
       if (result.done) break;
       buffer = (buffer + decoder.decode(result.value, { stream: true })).replace(/\r\n/g, "\n");
       let boundary = buffer.indexOf("\n\n");
       while (boundary >= 0) {
         const frame = buffer.slice(0, boundary);
         buffer = buffer.slice(boundary + 2);
-        if (emitSseFrame(frame, request.requestId, event.sender)) streamDone = true;
+        if (emitSseFrame(
+          frame,
+          request.requestId,
+          event.sender,
+          (text) => { collectedContent += text; },
+          observeStatus
+        )) streamDone = true;
         if (streamDone) break;
         boundary = buffer.indexOf("\n\n");
       }
     }
     buffer = (buffer + decoder.decode()).replace(/\r\n/g, "\n");
-    if (buffer.trim()) emitSseFrame(buffer, request.requestId, event.sender);
+    if (buffer.trim()) {
+      emitSseFrame(
+        buffer,
+        request.requestId,
+        event.sender,
+        (text) => { collectedContent += text; },
+        observeStatus
+      );
+    }
     if (controller.signal.aborted) throw new Error("请求已取消。");
     sendChatEvent(event.sender, { requestId: request.requestId, type: "done" });
+    return { content: collectedContent };
   } catch (error) {
     if (controller.signal.aborted) {
       throw error;
     }
     const message = error instanceof Error ? error.message : String(error);
-    sendChatEvent(event.sender, { requestId: request.requestId, type: "error", message });
+    controller.abort();
+    return { content: collectedContent, error: message };
   } finally {
     activeRequests.delete(request.requestId);
   }
@@ -681,6 +774,121 @@ async function removeProviderConfig(providerId: string): Promise<void> {
   await writeProvidersDocument(document);
 }
 
+function workspaceRegistryKey(username: string, taskId: string): string {
+  const user = String(username || "").trim().toLowerCase();
+  const task = String(taskId || "").trim();
+  if (!/^[\p{L}\p{N}._-]{1,64}$/u.test(user) || !task || task.length > 128 || /[\x00-\x1f]/.test(task)) {
+    throw new Error("对话工作区标识无效。");
+  }
+  return user + "\u0000" + task;
+}
+
+function containsPath(parent: string, child: string): boolean {
+  const relative = path.relative(parent, child);
+  return relative === "" || (
+    relative !== ".." &&
+    !relative.startsWith(".." + path.sep) &&
+    !path.isAbsolute(relative)
+  );
+}
+
+async function validateWorkspaceDirectory(value: string): Promise<string> {
+  const resolved = await fs.realpath(value);
+  const stat = await fs.stat(resolved);
+  if (!stat.isDirectory()) throw new Error("所选工作区不是文件夹。");
+
+  const installRoot = await fs.realpath(
+    app.isPackaged ? path.dirname(process.resourcesPath) : repoRoot()
+  );
+  const userDataRoot = await fs.realpath(app.getPath("userData"));
+  for (const protectedRoot of [installRoot, userDataRoot]) {
+    if (containsPath(protectedRoot, resolved) || containsPath(resolved, protectedRoot)) {
+      throw new Error("工作区不能位于 Study Agent 安装目录或应用数据目录内，也不能包含这些受保护目录。请选择独立的课程文件夹。");
+    }
+  }
+  return resolved;
+}
+
+async function persistWorkspaceRegistry(): Promise<void> {
+  const temporary = workspaceRegistryFile + ".tmp-" + randomBytes(6).toString("hex");
+  try {
+    await fs.writeFile(temporary, JSON.stringify(workspaceRegistry, null, 2) + "\n", {
+      encoding: "utf-8",
+      mode: 0o600,
+      flag: "wx"
+    });
+    await fs.rename(temporary, workspaceRegistryFile);
+  } catch (error) {
+    await fs.rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function getConversationWorkspacePath(username: string, taskId: string): Promise<string | null> {
+  const key = workspaceRegistryKey(username, taskId);
+  const stored = workspaceRegistry[key];
+  if (!stored) return null;
+  try {
+    const resolved = await validateWorkspaceDirectory(stored);
+    if (resolved !== stored) {
+      workspaceRegistry[key] = resolved;
+      await persistWorkspaceRegistry();
+    }
+    return resolved;
+  } catch {
+    delete workspaceRegistry[key];
+    await persistWorkspaceRegistry();
+    return null;
+  }
+}
+
+async function setConversationWorkspace(username: string, taskId: string): Promise<string | null> {
+  const key = workspaceRegistryKey(username, taskId);
+  const result = await dialog.showOpenDialog(mainWindow!, {
+    title: "选择当前对话的工作区",
+    buttonLabel: "使用此文件夹",
+    properties: ["openDirectory", "createDirectory"]
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const resolved = await validateWorkspaceDirectory(result.filePaths[0]);
+  workspaceRegistry[key] = resolved;
+  await persistWorkspaceRegistry();
+  return resolved;
+}
+
+async function clearConversationWorkspace(username: string, taskId: string): Promise<void> {
+  const key = workspaceRegistryKey(username, taskId);
+  delete workspaceRegistry[key];
+  await persistWorkspaceRegistry();
+}
+
+function clampZoomFactor(value: unknown): number {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) throw new Error("缩放比例无效。");
+  return Math.max(0.8, Math.min(1.5, Math.round(numeric * 10) / 10));
+}
+
+async function saveZoomFactor(value: unknown): Promise<number> {
+  const nextZoomFactor = clampZoomFactor(value);
+  const temporary = uiPreferencesFile + ".tmp-" + randomBytes(6).toString("hex");
+  try {
+    await fs.writeFile(temporary, JSON.stringify({ zoomFactor: nextZoomFactor }, null, 2) + "\n", {
+      encoding: "utf-8",
+      mode: 0o600,
+      flag: "wx"
+    });
+    await fs.rename(temporary, uiPreferencesFile);
+  } catch (error) {
+    await fs.rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
+  uiZoomFactor = nextZoomFactor;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setZoomFactor(uiZoomFactor);
+  }
+  return uiZoomFactor;
+}
+
 function registerIpc(): void {
   ipcMain.handle("app:get-info", (event) => {
     assertTrustedSender(event as IpcMainEvent);
@@ -693,6 +901,33 @@ function registerIpc(): void {
       apiBaseUrl,
       packaged: app.isPackaged
     };
+  });
+  ipcMain.handle("workspace:get", async (event, username: string, taskId: string) => {
+    assertTrustedSender(event as IpcMainEvent);
+    return getConversationWorkspacePath(username, taskId);
+  });
+  ipcMain.handle("workspace:select", async (event, username: string, taskId: string) => {
+    assertTrustedSender(event as IpcMainEvent);
+    return setConversationWorkspace(username, taskId);
+  });
+  ipcMain.handle("workspace:clear", async (event, username: string, taskId: string) => {
+    assertTrustedSender(event as IpcMainEvent);
+    await clearConversationWorkspace(username, taskId);
+  });
+  ipcMain.handle("workspace:open", async (event, username: string, taskId: string) => {
+    assertTrustedSender(event as IpcMainEvent);
+    const target = await getConversationWorkspacePath(username, taskId);
+    if (!target) throw new Error("当前对话尚未设置工作区。");
+    const error = await shell.openPath(target);
+    if (error) throw new Error(error);
+  });
+  ipcMain.handle("ui:get-zoom", (event) => {
+    assertTrustedSender(event as IpcMainEvent);
+    return uiZoomFactor;
+  });
+  ipcMain.handle("ui:set-zoom", async (event, value: number) => {
+    assertTrustedSender(event as IpcMainEvent);
+    return saveZoomFactor(value);
   });
   ipcMain.handle("backend:health", async (event) => {
     assertTrustedSender(event as IpcMainEvent);
@@ -904,6 +1139,7 @@ if (!gotLock) {
         await mainWindow.loadFile(rendererPath);
       }
       console.log("[startup] renderer load completed");
+      mainWindow.webContents.setZoomFactor(uiZoomFactor);
       mainWindow.show();
       createTray();
       console.log("[startup] tray created; desktop window is visible");

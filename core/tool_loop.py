@@ -6,6 +6,7 @@ from .reasoner import ReasoningDecision
 from .evidence import EvidenceEngine, EvidenceStore
 from .goal import GoalMatcher
 from .search_strategy import SearchStrategy
+from .context_management import current_context
 
 
 class ToolSpec:
@@ -53,7 +54,10 @@ class ToolExecutor:
     # Hard allow-list: the Agent can never expose shell, code execution, or
     # filesystem mutation tools. ``calculate`` is a restricted arithmetic AST
     # evaluator, not a general-purpose Python/code execution interface.
-    ALLOWED_TOOL_NAMES = frozenset({"search", "calculate", "assess", "verify"})
+    ALLOWED_TOOL_NAMES = frozenset({
+        "search", "calculate", "assess", "verify",
+        "workspace_list", "workspace_read", "workspace_write", "workspace_mkdir",
+    })
     FORBIDDEN_TOOL_PREFIXES = ("file", "fs", "shell", "exec", "code", "python", "command", "os")
     FORBIDDEN_TOOL_NAMES = frozenset({
         "delete", "delete_file", "remove", "remove_file", "write_file", "move_file",
@@ -138,6 +142,53 @@ class ToolExecutor:
                 self._verify,
             )
         )
+        self.register(
+            ToolSpec(
+                "workspace_list",
+                "List files and folders in the current conversation workspace. The path must be relative; use '.' for the workspace root.",
+                {"type": "object", "properties": {"path": {"type": "string"}}, "required": []},
+                self._workspace_list,
+            )
+        )
+        self.register(
+            ToolSpec(
+                "workspace_read",
+                "Read a text file or extract text from a PDF, DOCX, XLSX, or PPTX file inside the current conversation workspace. Use a relative path. Large files are returned in chunks; continue with the returned next_offset.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "offset": {"type": "integer", "minimum": 0},
+                        "max_chars": {"type": "integer", "minimum": 1, "maximum": 12000},
+                    },
+                    "required": ["path"],
+                },
+                self._workspace_read,
+            )
+        )
+        self.register(
+            ToolSpec(
+                "workspace_write",
+                "Create or overwrite a text file inside the current conversation workspace. Use a relative path; create the parent directory first with workspace_mkdir. Save generated courseware and study notes under outputs/ by default.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "content": {"type": "string"},
+                    },
+                    "required": ["path", "content"],
+                },
+                self._workspace_write,
+            )
+        )
+        self.register(
+            ToolSpec(
+                "workspace_mkdir",
+                "Create a directory inside the current conversation workspace. The path must be relative.",
+                {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+                self._workspace_mkdir,
+            )
+        )
 
     def register(self, spec: ToolSpec, handler: Callable[..., Any] | None = None) -> None:
         normalized_name = str(spec.name or "").strip().lower()
@@ -156,23 +207,59 @@ class ToolExecutor:
         self._tools[spec.name] = (spec, handler)
 
     def tool_specs(self) -> list[dict[str, Any]]:
+        context = current_context()
+        workspace_enabled = bool(context and context.workspace_root)
         return [
             {"name": spec.name, "description": spec.description, "parameters": spec.parameters}
             for spec, _ in self._tools.values()
+            if workspace_enabled or not spec.name.startswith("workspace_")
         ]
+
+    @staticmethod
+    def audit_arguments(tool: str, arguments: Any) -> dict[str, Any]:
+        """Keep sensitive or large file contents out of logs and reasoning history."""
+        if not isinstance(arguments, dict):
+            return {"invalid_arguments_type": type(arguments).__name__}
+        safe = dict(arguments)
+        if tool == "workspace_write" and "content" in safe:
+            import hashlib
+            content = safe.pop("content")
+            if isinstance(content, str):
+                safe["content_sha256"] = hashlib.sha256(content.encode("utf-8")).hexdigest()
+                safe["content_characters"] = len(content)
+            else:
+                safe["content_sha256"] = ""
+                safe["content_characters"] = 0
+        return safe
 
     def execute(self, tool: str, arguments: dict[str, Any], state=None) -> Any:
         debug.log("ToolExecutor", f"EXECUTE → {tool}")
-        debug.log("ToolExecutor", f"ARGS → {arguments}")
+        debug.log("ToolExecutor", f"ARGS → {self.audit_arguments(tool, arguments)}")
         if not isinstance(arguments, dict):
             raise ValueError("工具参数必须是 JSON 对象。")
         entry = self._tools.get(tool)
         if entry is None:
             raise ValueError(f"未知工具：{tool}")
         _, handler = entry
-        if tool in {"search", "verify", "assess"}:
+        if tool in {"search", "verify", "assess"} or tool.startswith("workspace_"):
             return handler(arguments, state)
         return handler(arguments)
+
+    def _workspace_list(self, arguments, state=None):
+        from .workspace import list_workspace
+        return list_workspace(arguments, state)
+
+    def _workspace_read(self, arguments, state=None):
+        from .workspace import read_workspace_file
+        return read_workspace_file(arguments, state)
+
+    def _workspace_write(self, arguments, state=None):
+        from .workspace import write_workspace_file
+        return write_workspace_file(arguments, state)
+
+    def _workspace_mkdir(self, arguments, state=None):
+        from .workspace import make_workspace_directory
+        return make_workspace_directory(arguments, state)
 
     def _search(self, arguments, state=None):
         from tools.search import SearchQuery
@@ -454,6 +541,19 @@ class AgentToolLoop:
         if tool == "calculate" or action == "CALCULATE":
             return {"expression": re.sub(r"\s+", "", str(args.get("expression", "")))}
 
+        if tool == "workspace_write":
+            import hashlib
+            content = args.get("content")
+            digest = (
+                hashlib.sha256(content.encode("utf-8")).hexdigest()
+                if isinstance(content, str)
+                else str(args.get("content_sha256", ""))
+            )
+            return {
+                "path": str(args.get("path", "")),
+                "content_sha256": digest,
+            }
+
         if tool == "assess" or action == "ASSESS":
             concepts = args.get("concepts", [])
             if not isinstance(concepts, list):
@@ -502,7 +602,7 @@ class AgentToolLoop:
         )
 
     def _repeated_tool(self, state, decision):
-        if decision.action not in {"SEARCH", "CALCULATE", "VERIFY", "ASSESS"}:
+        if decision.action not in {"SEARCH", "CALCULATE", "VERIFY", "ASSESS", "TOOL"}:
             return False
         fp = self._fingerprint(decision.action, decision.tool or decision.action.lower(), decision.arguments)
         return any(
@@ -798,7 +898,7 @@ class AgentToolLoop:
 
                 state.add_step(AgentStep(
                     step_id=step_id, action=decision.action, model=decision.model,
-                    tool=tool, arguments=decision.arguments or {},
+                    tool=tool, arguments=ToolExecutor.audit_arguments(tool, decision.arguments),
                     reasoning_summary=decision.reasoning_summary,
                     observation=observation, success=success, error=error,
                 ))
