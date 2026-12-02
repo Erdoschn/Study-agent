@@ -23,10 +23,14 @@ def _within(path: Path, root: Path) -> bool:
         path.relative_to(root)
         return True
     except ValueError:
-        # Windows paths are case-insensitive; resolve() does not normalize case.
-        if os.name == "nt":
-            return str(path).casefold().startswith(str(root).rstrip("\\\\").casefold() + "\\\\")
-        return False
+        if os.name != "nt":
+            return False
+        try:
+            candidate = os.path.normcase(os.path.abspath(path))
+            base = os.path.normcase(os.path.abspath(root))
+            return os.path.commonpath((candidate, base)) == base
+        except (OSError, ValueError):
+            return False
 
 
 def _root() -> Path:
@@ -47,9 +51,9 @@ def _parts(value: Any, *, allow_dot: bool = False) -> tuple[str, ...]:
     raw = str(value or "").strip()
     if allow_dot and raw in {"", "."}:
         return ()
-    if not raw or len(raw) > 400 or "\\x00" in raw:
+    if not raw or len(raw) > 400 or "\x00" in raw:
         raise ValueError("工作区路径不能为空，且长度不能超过 400 个字符。")
-    normalized = raw.replace("\\\\", "/")
+    normalized = raw.replace("\\", "/")
     windows = PureWindowsPath(raw)
     if normalized.startswith("/") or windows.is_absolute() or windows.drive:
         raise ValueError("工作区工具只接受相对路径，不能访问绝对路径。")
@@ -120,7 +124,7 @@ def read_workspace_file(arguments: dict[str, Any], _state=None) -> dict[str, Any
     raw = target.read_bytes()
     if len(raw) > MAX_WORKSPACE_READ_BYTES:
         raise ValueError(f"文件超过读取上限 {MAX_WORKSPACE_READ_BYTES} bytes。")
-    if b"\\x00" in raw[:8192]:
+    if b"\x00" in raw[:8192]:
         raise ValueError("该文件看起来是二进制文件，workspace_read 只读取文本。")
     text = None
     for encoding in ("utf-8-sig", "utf-8", "gb18030", "cp1252"):
