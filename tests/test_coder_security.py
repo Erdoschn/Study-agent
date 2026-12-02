@@ -309,6 +309,7 @@ def test_sandbox_staging_excludes_workspace_backup(tmp_path, monkeypatch):
     def fake_run(command, name):
         mount_arg = command[command.index("--mount") + 1]
         stage = Path(mount_arg.split("src=", 1)[1].split(",dst=", 1)[0])
+        observed["stage_root"] = stage.resolve()
         observed["paths"] = {
             p.relative_to(stage).as_posix()
             for p in stage.rglob("*")
@@ -321,6 +322,8 @@ def test_sandbox_staging_excludes_workspace_backup(tmp_path, monkeypatch):
     sandbox.run("python", ["main.py"])
 
     assert observed["paths"] == {"main.py"}
+    assert not observed["stage_root"].is_relative_to(tmp_path.resolve())
+    assert {p.name for p in tmp_path.iterdir()} == {".coder-backup", "main.py"}
 
 
 def test_sandbox_staging_filters_sensitive_names_case_insensitively(tmp_path, monkeypatch):

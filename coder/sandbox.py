@@ -118,9 +118,20 @@ class DockerPythonSandbox:
         *,
         cancellation_event: Event | None = None,
     ) -> tempfile.TemporaryDirectory:
+        temp_root = Path(tempfile.gettempdir()).resolve()
+        try:
+            temp_root.relative_to(self.workspace)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError(
+                "安全执行被拒绝：系统临时目录位于 Coder workspace 内。"
+                "请将 TEMP/TMP 设置到 workspace 之外；沙箱不会在用户项目中创建临时目录。"
+            )
+
         stage = tempfile.TemporaryDirectory(
-            prefix=".coder-sandbox-",
-            dir=str(self.workspace),
+            prefix="study-agent-coder-sandbox-",
+            dir=str(temp_root),
         )
         root = Path(stage.name)
         # TemporaryDirectory defaults to mode 0700. The sandbox container runs

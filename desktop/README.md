@@ -32,6 +32,25 @@ npm start
 
 The Electron main process starts `examples.study_agent_unified_api` using the active Python environment. Use `npm run typecheck` before launching to check both the Renderer and Electron main/Preload TypeScript projects. It chooses an available loopback port, generates a per-run API key, and keeps that key inside the Electron main process. The Renderer communicates with Python through a narrow Preload/IPC bridge.
 
+## Windows workspace and ACL safety
+
+The Windows development commands run a read-only ACL preflight before Electron starts or the Windows package is built:
+
+```powershell
+npm run preflight:windows
+npm start
+```
+
+The check inspects the repository checkout, desktop directory, Electron executable (when installed), and Node executable for a Low Mandatory Integrity label. If one is found, startup stops before Electron is launched. This avoids the silent `EXCEPTION_BREAKPOINT` failure seen when an external `workspace-write` sandbox labels a development checkout as Low Integrity. The preflight never edits ACLs, removes SIDs, or resets permissions.
+
+The Squirrel.Windows installer keeps the installed application under a separate per-user `%LOCALAPPDATA%\StudyAgent` directory; application settings and runtime data stay under `%APPDATA%\Study Agent`. Do not choose either location, or a parent directory containing them, as a Coder workspace. The Electron process passes these protected roots to the Python sidecar, and Coder rejects overlapping workspace paths.
+
+Coder's Docker sandbox creates its disposable staging copy under the operating system's temporary directory, outside the selected workspace, and bind-mounts that copy read-only. If the configured temporary directory is itself inside the workspace, secure execution is refused instead of creating sandbox artifacts in the project. No Windows ACL changes are needed for normal Coder execution.
+
+For a checkout already marked Low Integrity by another application, use that application's supported workspace repair process or move to a clean checkout outside the managed workspace. Study Agent deliberately does not try to repair third-party ACLs automatically because inherited deny rules and custom SIDs cannot safely be inferred or removed by a generic installer.
+
+Squirrel.Windows uses the user's Local AppData directory for per-user installation: [Squirrel.Windows installation process](https://github.com/Squirrel/Squirrel.Windows/blob/develop/docs/using/install-process.md).
+
 ## Configure a model Provider
 
 On first launch the app creates a per-user `providers.json`. Open **Settings → Open config file** and add your Provider and Model. Example:

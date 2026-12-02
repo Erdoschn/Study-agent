@@ -174,18 +174,52 @@ class CoderAgent:
         return False
 
     def _validate_workspace_boundary(self) -> None:
-        """Prevent Coder from operating on or above its own runtime source tree."""
-        try:
-            self.workspace.relative_to(RUNTIME_ROOT)
-        except ValueError:
+        """Keep Coder workspaces separate from the app runtime, install, and user data."""
+        protected_roots: list[tuple[Path, str]] = [
+            (RUNTIME_ROOT.resolve(), "自身源码目录"),
+        ]
+        for variable, description in (
+            ("STUDY_AGENT_INSTALL_ROOT", "安装目录"),
+            ("STUDY_AGENT_USER_DATA_ROOT", "用户数据目录"),
+        ):
+            configured = os.getenv(variable)
+            if not configured:
+                continue
+            protected = Path(configured).expanduser().resolve()
+            if all(protected != root for root, _ in protected_roots):
+                protected_roots.append((protected, description))
+
+        for protected, description in protected_roots:
             try:
-                RUNTIME_ROOT.relative_to(self.workspace)
+                self.workspace.relative_to(protected)
+                workspace_is_inside = True
             except ValueError:
-                return
-        raise WorkspaceSecurityError(
-            "Coder workspace 不能覆盖 Study-agent 自身源码目录；"
-            "请使用独立的目标项目 workspace。"
-        )
+                workspace_is_inside = False
+
+            try:
+                protected.relative_to(self.workspace)
+                protected_is_inside = True
+            except ValueError:
+                protected_is_inside = False
+
+            if not workspace_is_inside and not protected_is_inside:
+                continue
+
+            if description == "自身源码目录":
+                if workspace_is_inside:
+                    raise WorkspaceSecurityError(
+                        "Coder workspace 不能位于 Study-agent 自身源码目录之内；"
+                        "请使用独立的目标项目 workspace。"
+                    )
+                raise WorkspaceSecurityError(
+                    "Coder workspace 不能覆盖 Study-agent 自身源码目录；"
+                    "请使用独立的目标项目 workspace。"
+                )
+
+            raise WorkspaceSecurityError(
+                f"Coder workspace 不能与 Study Agent {description}重叠；"
+                "请使用独立的目标项目 workspace。"
+            )
 
     def run(
         self,

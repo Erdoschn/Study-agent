@@ -38,6 +38,24 @@ def test_agent_rejects_workspace_that_contains_runtime_source_tree():
         )
 
 
+def test_agent_rejects_workspace_inside_desktop_install_root(tmp_path, monkeypatch):
+    install_root = tmp_path / "StudyAgent" / "app-1.0.0"
+    workspace = install_root / "projects" / "demo"
+    monkeypatch.setenv("STUDY_AGENT_INSTALL_ROOT", str(install_root))
+
+    with pytest.raises(WorkspaceSecurityError, match="安装目录"):
+        CoderAgent(workspace, reasoner=SimpleNamespace(), harness=SimpleNamespace())
+
+
+def test_agent_rejects_workspace_parent_of_user_data_root(tmp_path, monkeypatch):
+    profile_root = tmp_path / "user-profile"
+    user_data_root = profile_root / "AppData" / "Roaming" / "Study Agent"
+    monkeypatch.setenv("STUDY_AGENT_USER_DATA_ROOT", str(user_data_root))
+
+    with pytest.raises(WorkspaceSecurityError, match="用户数据目录"):
+        CoderAgent(profile_root, reasoner=SimpleNamespace(), harness=SimpleNamespace())
+
+
 def test_workspace_rejects_escape_and_absolute_paths(tmp_path):
     fs = WorkspaceFS(tmp_path)
     with pytest.raises(WorkspaceSecurityError):
