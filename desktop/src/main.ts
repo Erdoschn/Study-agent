@@ -341,14 +341,17 @@ function emitSseFrame(frame: string, requestId: string, sender: Electron.WebCont
   } catch {
     return false;
   }
-  const delta = payload?.choices?.[0]?.delta || {};
+  const choice = payload?.choices?.[0] || {};
+  const delta = choice.delta || {};
   if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
     sendChatEvent(sender, { requestId, type: "status", text: delta.reasoning_content });
   }
   if (typeof delta.content === "string" && delta.content) {
     sendChatEvent(sender, { requestId, type: "delta", text: delta.content });
   }
-  return false;
+  // Treat a provider/backend finish_reason as terminal too. This avoids
+  // waiting indefinitely for a separate [DONE] frame or TCP close.
+  return choice.finish_reason !== undefined && choice.finish_reason !== null;
 }
 
 async function runChat(event: IpcMainEvent, request: ChatRequest): Promise<void> {
