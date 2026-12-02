@@ -153,7 +153,7 @@ class ToolExecutor:
         self.register(
             ToolSpec(
                 "workspace_read",
-                "Read a UTF-8 or common legacy-encoded text file inside the current conversation workspace. Use a relative path.",
+                "Read a text file or extract text from a PDF, DOCX, XLSX, or PPTX file inside the current conversation workspace. Use a relative path.",
                 {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
                 self._workspace_read,
             )
