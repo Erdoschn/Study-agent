@@ -633,6 +633,7 @@ def _user_progress_message(module: str, message: str) -> str | None:
                 "CALCULATE": "🧮 下一步：执行计算并检查结果",
                 "VERIFY": "🧾 下一步：核对关键主张与现有证据",
                 "ASSESS": "📝 下一步：评估学习状态",
+                "TOOL": "🗂️ 下一步：读取或更新当前对话工作区文件",
                 "ANSWER": "✍️ 下一步：组织最终回答",
                 "STOP": "🏁 下一步：检查完成条件并准备结束",
             }
@@ -665,6 +666,10 @@ def _user_progress_message(module: str, message: str) -> str | None:
                 "CALCULATE": "🧮 正在执行计算工具",
                 "VERIFY": "🧾 正在核对主张与证据",
                 "ASSESS": "📝 正在评估学习状态",
+                "WORKSPACE_LIST": "🗂️ 正在查看当前对话工作区",
+                "WORKSPACE_READ": "📖 正在读取工作区资料",
+                "WORKSPACE_MKDIR": "📁 正在创建工作区文件夹",
+                "WORKSPACE_WRITE": "💾 正在保存文件到工作区",
             }
             return actions.get(action, "🔧 正在执行已授权的学习工具")
         if value.startswith("SEARCH RESULT →"):
