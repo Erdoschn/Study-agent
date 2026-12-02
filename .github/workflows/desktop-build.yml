@@ -74,3 +74,11 @@ jobs:
 
       - name: Build Windows installer
         run: npm --prefix desktop run make:win
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: study-agent-windows-installer
+          path: desktop/out/make/squirrel.windows/x64/
+          if-no-files-found: error
+          retention-days: 14
