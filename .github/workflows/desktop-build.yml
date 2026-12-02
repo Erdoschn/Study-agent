@@ -14,6 +14,12 @@ on:
       - "examples/study_agent_unified_api.py"
       - "core/reasoner.py"
       - "core/model_factory.py"
+      - "core/workspace.py"
+      - "core/context_management.py"
+      - "core/tool_loop.py"
+      - "core/agent.py"
+      - "config/prompts.json"
+      - "test/test_workspace.py"
       - "test/test_provider_model_discovery.py"
       - "tests/test_coder.py"
       - "tests/test_coder_security.py"
@@ -31,6 +37,12 @@ on:
       - "examples/study_agent_unified_api.py"
       - "core/reasoner.py"
       - "core/model_factory.py"
+      - "core/workspace.py"
+      - "core/context_management.py"
+      - "core/tool_loop.py"
+      - "core/agent.py"
+      - "config/prompts.json"
+      - "test/test_workspace.py"
       - "test/test_provider_model_discovery.py"
       - "tests/test_coder.py"
       - "tests/test_coder_security.py"
@@ -76,7 +88,7 @@ jobs:
         run: npm --prefix desktop run typecheck
 
       - name: Test Windows ACL preflight, Coder workspace isolation, desktop runtime paths, and Provider discovery
-        run: python -m pytest -q tests/test_coder.py tests/test_coder_security.py tests/test_desktop_runtime_paths.py tests/test_desktop_windows_acl_preflight.py tests/test_unified_api_runtime_modes.py test/test_provider_model_discovery.py
+        run: python -m pytest -q tests/test_coder.py tests/test_coder_security.py tests/test_desktop_runtime_paths.py tests/test_desktop_windows_acl_preflight.py tests/test_unified_api_runtime_modes.py test/test_workspace.py test/test_provider_model_discovery.py
 
       - name: Build Windows installer
         run: npm --prefix desktop run make:win
