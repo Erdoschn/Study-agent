@@ -179,6 +179,9 @@ export function ProviderManager({ providers, disabled = false, onSave, onDelete 
             <label className="provider-field">
               <span>API Key 认证 Header</span>
               <select value={draft.apiKeyHeader} onChange={(event) => setDraft((value) => ({ ...value, apiKeyHeader: event.target.value }))} disabled={saving}>
+                {!["Authorization", "api-key", "x-api-key"].includes(draft.apiKeyHeader) && (
+                  <option value={draft.apiKeyHeader}>{draft.apiKeyHeader}（现有设置）</option>
+                )}
                 <option value="Authorization">Authorization: Bearer</option>
                 <option value="api-key">api-key</option>
                 <option value="x-api-key">x-api-key</option>

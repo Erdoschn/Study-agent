@@ -455,7 +455,6 @@ export default function App() {
     await window.studyAgent.restartBackend();
     await loadProviders();
     await refreshProviderModels();
-    setNotice("Provider 已删除，Backend 已重新加载。");
   }, [loadProviders, refreshProviderModels, running]);
 
   const deleteConversation = useCallback((id: string) => {
