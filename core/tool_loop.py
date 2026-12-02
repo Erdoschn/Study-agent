@@ -153,8 +153,16 @@ class ToolExecutor:
         self.register(
             ToolSpec(
                 "workspace_read",
-                "Read a text file or extract text from a PDF, DOCX, XLSX, or PPTX file inside the current conversation workspace. Use a relative path.",
-                {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+                "Read a text file or extract text from a PDF, DOCX, XLSX, or PPTX file inside the current conversation workspace. Use a relative path. Large files are returned in chunks; continue with the returned next_offset.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "offset": {"type": "integer", "minimum": 0},
+                        "max_chars": {"type": "integer", "minimum": 1, "maximum": 12000},
+                    },
+                    "required": ["path"],
+                },
                 self._workspace_read,
             )
         )
