@@ -165,3 +165,30 @@ def test_workspace_write_fingerprint_matches_redacted_history():
     assert AgentToolLoop._fingerprint("TOOL", "workspace_write", original) == (
         AgentToolLoop._fingerprint("TOOL", "workspace_write", audited)
     )
+
+
+
+def test_workspace_read_returns_bounded_chunks_with_next_offset(tmp_path):
+    from core.workspace import MAX_WORKSPACE_READ_CHARS
+
+    (tmp_path / "materials").mkdir()
+    document = "0123456789" * 3000
+    (tmp_path / "materials" / "long.txt").write_text(document, encoding="utf-8")
+
+    with context_scope("alice", "conversation-chunks", workspace_root=str(tmp_path)):
+        first = read_workspace_file({"path": "materials/long.txt"})
+        assert first["operation"] == "workspace_read"
+        assert first["content"] == document[:MAX_WORKSPACE_READ_CHARS]
+        assert first["truncated"] is True
+        assert first["next_offset"] == MAX_WORKSPACE_READ_CHARS
+
+        second = read_workspace_file({
+            "path": "materials/long.txt",
+            "offset": first["next_offset"],
+        })
+        assert second["content"] == document[MAX_WORKSPACE_READ_CHARS:MAX_WORKSPACE_READ_CHARS * 2]
+        assert second["offset"] == MAX_WORKSPACE_READ_CHARS
+
+        from core.reasoner import AgentReasoner
+        serialized = AgentReasoner._serialize_observation(first)
+        assert len(serialized["content"]) == MAX_WORKSPACE_READ_CHARS
