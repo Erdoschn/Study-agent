@@ -16,6 +16,7 @@ MAX_WORKSPACE_LIST_ENTRIES = 200
 MAX_WORKSPACE_READ_BYTES = 256 * 1024
 MAX_WORKSPACE_DOCUMENT_BYTES = 12 * 1024 * 1024
 MAX_WORKSPACE_WRITE_BYTES = 512 * 1024
+MAX_WORKSPACE_READ_CHARS = 12_000
 _BLOCKED_PARTS = {".git"}
 
 
@@ -145,9 +146,24 @@ def read_workspace_file(arguments: dict[str, Any], _state=None) -> dict[str, Any
                 continue
         if text is None:
             raise ValueError("文件不是受支持的文本编码。")
+    try:
+        offset = int(arguments.get("offset", 0))
+        requested_chars = int(arguments.get("max_chars", MAX_WORKSPACE_READ_CHARS))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("workspace_read 的 offset/max_chars 必须是整数。") from exc
+    if offset < 0 or offset > len(text):
+        raise ValueError("workspace_read 的 offset 超出文件文本范围。")
+    if not 1 <= requested_chars <= MAX_WORKSPACE_READ_CHARS:
+        raise ValueError(f"workspace_read 的 max_chars 必须在 1 到 {MAX_WORKSPACE_READ_CHARS} 之间。")
+    end = min(len(text), offset + requested_chars)
     return {
+        "operation": "workspace_read",
         "path": target.relative_to(root).as_posix(),
-        "content": text,
+        "content": text[offset:end],
+        "offset": offset,
+        "next_offset": end if end < len(text) else None,
+        "total_chars": len(text),
+        "truncated": end < len(text),
         "bytes": len(raw),
     }
 
