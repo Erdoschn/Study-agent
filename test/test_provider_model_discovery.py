@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from examples import study_agent_unified_api as unified
+from core.reasoner import OpenAICompatibleClient
 
 
 class _Response:
@@ -125,4 +126,58 @@ def test_provider_discovery_allows_openai_compatible_endpoint_without_api_key(mo
 
     assert status["local"]["ok"] is True
     assert "auto:local:local-model" in discovered["models"]
+    assert "Authorization" not in seen[0]
+
+
+class _ChatResponse:
+    def __init__(self):
+        self.payload = json.dumps({
+            "choices": [{"message": {"content": "connected"}}]
+        }).encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def read(self, size=-1):
+        return self.payload[:size]
+
+
+def test_chat_client_uses_configured_api_key_header(monkeypatch):
+    seen = []
+
+    def fake_urlopen(request, timeout):
+        seen.append(request.headers)
+        return _ChatResponse()
+
+    monkeypatch.setattr("core.reasoner.urllib.request.urlopen", fake_urlopen)
+    client = OpenAICompatibleClient(
+        base_url="https://gateway.example/v1",
+        api_key="secret-value",
+        model="model-a",
+        api_key_header="api-key",
+    )
+
+    assert client.generate("system", "question") == "connected"
+    assert seen[0].get("Api-key") == "secret-value"
+    assert "Authorization" not in seen[0]
+
+
+def test_chat_client_does_not_send_empty_bearer_header(monkeypatch):
+    seen = []
+
+    def fake_urlopen(request, timeout):
+        seen.append(request.headers)
+        return _ChatResponse()
+
+    monkeypatch.setattr("core.reasoner.urllib.request.urlopen", fake_urlopen)
+    client = OpenAICompatibleClient(
+        base_url="http://127.0.0.1:1234/v1",
+        api_key="",
+        model="local-model",
+    )
+
+    assert client.generate("system", "question") == "connected"
     assert "Authorization" not in seen[0]
