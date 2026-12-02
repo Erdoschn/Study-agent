@@ -11,6 +11,12 @@ import type {
 
 const bridge: StudyAgentBridge = {
   getAppInfo: () => ipcRenderer.invoke("app:get-info") as Promise<AppInfo>,
+  getWorkspace: (username, taskId) => ipcRenderer.invoke("workspace:get", username, taskId),
+  selectWorkspace: (username, taskId) => ipcRenderer.invoke("workspace:select", username, taskId),
+  clearWorkspace: (username, taskId) => ipcRenderer.invoke("workspace:clear", username, taskId),
+  openWorkspace: (username, taskId) => ipcRenderer.invoke("workspace:open", username, taskId),
+  getZoomFactor: () => ipcRenderer.invoke("ui:get-zoom"),
+  setZoomFactor: (value) => ipcRenderer.invoke("ui:set-zoom", value),
   getHealth: () => ipcRenderer.invoke("backend:health"),
   getModels: () => ipcRenderer.invoke("backend:models") as Promise<ModelRecord[]>,
   getProviders: () => ipcRenderer.invoke("providers:list"),
