@@ -207,9 +207,19 @@ class ToolExecutor:
             if workspace_enabled or not spec.name.startswith("workspace_")
         ]
 
+    @staticmethod
+    def audit_arguments(tool: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
+        """Keep sensitive or large file contents out of logs and reasoning history."""
+        safe = dict(arguments or {})
+        if tool == "workspace_write" and "content" in safe:
+            content = safe.get("content")
+            length = len(content) if isinstance(content, str) else 0
+            safe["content"] = f"[redacted after write: {length} characters]"
+        return safe
+
     def execute(self, tool: str, arguments: dict[str, Any], state=None) -> Any:
         debug.log("ToolExecutor", f"EXECUTE → {tool}")
-        debug.log("ToolExecutor", f"ARGS → {arguments}")
+        debug.log("ToolExecutor", f"ARGS → {self.audit_arguments(tool, arguments)}")
         if not isinstance(arguments, dict):
             raise ValueError("工具参数必须是 JSON 对象。")
         entry = self._tools.get(tool)
@@ -860,7 +870,7 @@ class AgentToolLoop:
 
                 state.add_step(AgentStep(
                     step_id=step_id, action=decision.action, model=decision.model,
-                    tool=tool, arguments=decision.arguments or {},
+                    tool=tool, arguments=ToolExecutor.audit_arguments(tool, decision.arguments),
                     reasoning_summary=decision.reasoning_summary,
                     observation=observation, success=success, error=error,
                 ))
