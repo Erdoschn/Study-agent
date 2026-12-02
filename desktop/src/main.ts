@@ -610,8 +610,15 @@ async function saveProviderConfig(input: ProviderEditorInput): Promise<void> {
   const oldHeader = String(provider.api_key_header || Object.keys(headers).find((name) =>
     ["api-key", "x-api-key"].includes(name.toLowerCase())
   ) || "Authorization");
+  const existingHeaderValue = Object.entries(headers).find(([name]) =>
+    name.toLowerCase() === oldHeader.toLowerCase()
+  )?.[1];
+  const hasStoredKey = Boolean(
+    String(provider.api_key || "") ||
+    (typeof existingHeaderValue === "string" && existingHeaderValue.length > 0)
+  );
   const effectiveKey = input.clearApiKey ? "" : (validated.apiKey || String(provider.api_key || ""));
-  if (validated.apiKeyHeader !== oldHeader && !validated.apiKey && effectiveKey) {
+  if (validated.apiKeyHeader !== oldHeader && !validated.apiKey && hasStoredKey) {
     throw new Error("修改 API Key Header 时，请重新输入 API Key，以避免丢失原有认证信息。");
   }
   if (input.clearApiKey) {
