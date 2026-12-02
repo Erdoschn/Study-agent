@@ -147,7 +147,7 @@ def test_workspace_write_content_is_redacted_from_agent_history():
         {"path": "outputs/lesson.md", "content": secret_document},
     )
     assert safe["path"] == "outputs/lesson.md"
-    assert secret_document not in safe["content"]
+    assert secret_document not in repr(safe)
     assert safe["content_characters"] == len(secret_document)
     assert len(safe["content_sha256"]) == 64
     assert "content" not in safe
