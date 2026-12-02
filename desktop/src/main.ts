@@ -502,7 +502,6 @@ async function runChat(
       throw error;
     }
     const message = error instanceof Error ? error.message : String(error);
-    sendChatEvent(event.sender, { requestId: request.requestId, type: "error", message });
     return { content: collectedContent, error: message };
   } finally {
     activeRequests.delete(request.requestId);
