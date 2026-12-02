@@ -1,0 +1,66 @@
+name: Desktop Build
+
+on:
+  push:
+    branches:
+      - desktop/gui-test-clean
+    paths:
+      - "desktop/**"
+      - "config/loader.py"
+      - "core/model_capabilities.py"
+      - "src/study_agent/bootstrap.py"
+      - "examples/study_agent_unified_api.py"
+      - "tests/test_desktop_runtime_paths.py"
+      - ".github/workflows/desktop-build.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "config/loader.py"
+      - "core/model_capabilities.py"
+      - "src/study_agent/bootstrap.py"
+      - "examples/study_agent_unified_api.py"
+      - "tests/test_desktop_runtime_paths.py"
+      - ".github/workflows/desktop-build.yml"
+  workflow_dispatch:
+
+jobs:
+  windows-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+            desktop/requirements-build.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -r desktop/requirements-build.txt
+
+      - name: Install desktop dependencies
+        run: npm --prefix desktop install
+
+      - name: Type-check desktop
+        run: npm --prefix desktop run typecheck
+
+      - name: Test desktop runtime paths and API-only mode
+        run: python -m pytest -q tests/test_desktop_runtime_paths.py tests/test_unified_api_runtime_modes.py
+
+      - name: Build Windows installer
+        run: npm --prefix desktop run make:win
