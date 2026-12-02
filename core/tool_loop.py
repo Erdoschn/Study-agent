@@ -533,6 +533,19 @@ class AgentToolLoop:
         if tool == "calculate" or action == "CALCULATE":
             return {"expression": re.sub(r"\s+", "", str(args.get("expression", "")))}
 
+        if tool == "workspace_write":
+            import hashlib
+            content = args.get("content")
+            digest = (
+                hashlib.sha256(content.encode("utf-8")).hexdigest()
+                if isinstance(content, str)
+                else str(args.get("content_sha256", ""))
+            )
+            return {
+                "path": str(args.get("path", "")),
+                "content_sha256": digest,
+            }
+
         if tool == "assess" or action == "ASSESS":
             concepts = args.get("concepts", [])
             if not isinstance(concepts, list):
