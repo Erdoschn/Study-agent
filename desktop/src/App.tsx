@@ -3,7 +3,7 @@ import type { DragEvent, KeyboardEvent } from "react";
 import {
   Activity, AlertCircle, ArrowDown, Check, Clipboard, Cloud, File, FileText,
   Folder, GraduationCap, HardDrive, LoaderCircle, MessageSquare, Paperclip,
-  Plus, RefreshCw, Send, Settings2, ShieldCheck, Sparkles, Square, Trash2,
+  PanelLeft, Plus, RefreshCw, Send, Settings2, ShieldCheck, Sparkles, Square, Trash2,
   Upload, X
 } from "lucide-react";
 import { MarkdownContent } from "./components/MarkdownContent";
@@ -117,6 +117,7 @@ export default function App() {
   const [prompt, setPrompt] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [refreshingModels, setRefreshingModels] = useState(false);
   const [notice, setNotice] = useState("");
@@ -471,7 +472,7 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={"app-shell" + (sidebarCollapsed ? " sidebar-collapsed" : "")}>
       <aside className="sidebar">
         <div className="brand-row">
           <div className="brand-mark"><GraduationCap size={21} /></div>
@@ -516,6 +517,7 @@ export default function App() {
 
       <main className="main-panel">
         <header className="topbar">
+          <button className="icon-button sidebar-toggle" title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} onClick={() => setSidebarCollapsed((value) => !value)}><PanelLeft size={18} /></button>
           <div className="topbar-title"><div className="eyebrow">LEARNING ASSISTANT</div><strong>{currentConversation?.title || "新对话"}</strong></div>
           <div className="topbar-actions">
             <div className={"connection-pill " + health}><span className="health-dot"></span>{health === "online" ? "本地服务正常" : health === "starting" ? "服务启动中" : "服务离线"}</div>
