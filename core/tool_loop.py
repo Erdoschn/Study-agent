@@ -214,9 +214,14 @@ class ToolExecutor:
             return {"invalid_arguments_type": type(arguments).__name__}
         safe = dict(arguments)
         if tool == "workspace_write" and "content" in safe:
-            content = safe.get("content")
-            length = len(content) if isinstance(content, str) else 0
-            safe["content"] = f"[redacted after write: {length} characters]"
+            import hashlib
+            content = safe.pop("content")
+            if isinstance(content, str):
+                safe["content_sha256"] = hashlib.sha256(content.encode("utf-8")).hexdigest()
+                safe["content_characters"] = len(content)
+            else:
+                safe["content_sha256"] = ""
+                safe["content_characters"] = 0
         return safe
 
     def execute(self, tool: str, arguments: dict[str, Any], state=None) -> Any:
