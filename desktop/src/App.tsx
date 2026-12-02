@@ -422,7 +422,7 @@ export default function App() {
       const history = [...conversation.messages, userMessage]
         .filter((message) => message.role === "user" || message.done)
         .map((message) => ({ role: message.role, content: message.content }));
-      await window.studyAgent.startChat({
+      const completion = await window.studyAgent.startChat({
         requestId,
         username,
         taskId: targetId,
@@ -431,6 +431,22 @@ export default function App() {
         messages: history,
         files: filePayload
       });
+      // The IPC return value is authoritative for the final response. Streaming
+      // delta events remain useful for live rendering, but must not be the only
+      // way the completed message reaches React.
+      setConversations((items) => items.map((item) => {
+        if (item.id !== targetId) return item;
+        const next = [...item.messages];
+        const assistantIndex = next.findIndex((message) => message.id === assistantMessage.id);
+        if (assistantIndex < 0) return item;
+        const current = next[assistantIndex];
+        const content = completion.content || current.content;
+        const errorSuffix = completion.error
+          ? (content ? "\\n\\n" : "") + "⚠️ " + completion.error
+          : "";
+        next[assistantIndex] = { ...current, content: content + errorSuffix, done: true };
+        return { ...item, messages: next };
+      }));
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : String(reason);
       setConversations((items) => items.map((item) => {
