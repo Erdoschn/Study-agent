@@ -58,7 +58,7 @@ function main() {
     }
 
     const output = String(result.stdout || "") + "\n" + String(result.stderr || "");
-    if (/Low Mandatory Level\\s*:/i.test(output)) {
+    if (/Low Mandatory Level\s*:/i.test(output)) {
       lowIntegrityPaths.push(target);
     }
   }
