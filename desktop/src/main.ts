@@ -27,6 +27,14 @@ const MAX_FILE_BYTES = 48 * 1024 * 1024;
 const MAX_FILE_COUNT = 8;
 const MAX_MESSAGES = 80;
 
+// Keep the development app separate from the installed app's settings,
+// credentials, chat history, logs, and model cache.
+if (!app.isPackaged) {
+  const devUserData = process.env.STUDY_AGENT_DEV_USER_DATA_DIR?.trim()
+    || path.join(app.getPath("appData"), "Study Agent Dev");
+  app.setPath("userData", path.resolve(devUserData));
+}
+
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let backendProcess: ChildProcess | null = null;

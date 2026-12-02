@@ -11,26 +11,34 @@ This directory contains the Windows desktop client. Electron owns the desktop wi
 
 ## Development
 
+For normal feature testing, use the development app rather than rebuilding or downloading the installer after every change.
+
 Run from the repository root:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip install -r desktop/requirements-build.txt
 ```
 
-Install the frontend dependencies and start Electron:
+Install the frontend dependencies once, then launch the development app:
 
 ```powershell
 cd desktop
 npm install
 npm run typecheck
-npm start
+npm run dev
 ```
 
-The Electron main process starts `examples.study_agent_unified_api` using the active Python environment. Use `npm run typecheck` before launching to check both the Renderer and Electron main/Preload TypeScript projects. It chooses an available loopback port, generates a per-run API key, and keeps that key inside the Electron main process. The Renderer communicates with Python through a narrow Preload/IPC bridge.
+Electron Forge + Vite serves the React renderer with hot reload. Renderer changes usually appear without rebuilding an installer. Electron main/preload changes are rebuilt by Forge; restart the Electron process when a main-process change is not picked up. Python changes are loaded from the source checkout, not a PyInstaller executable; use **Settings → Restart Python backend** after changing Python code.
+
+Development mode uses a separate user-data directory: `%APPDATA%\\Study Agent Dev`. The installed app continues to use `%APPDATA%\\Study Agent`. To override the development directory, set `STUDY_AGENT_DEV_USER_DATA_DIR` before launching. This keeps test chat history, Provider credentials, logs and caches separate from the installed app.
+
+Provider configuration is separate between the two profiles. Add a Provider once in the development app's Settings before testing; do not copy or overwrite the installed app's configuration.
+
+The development Electron main process starts `examples.study_agent_unified_api` using the active Python environment. The packaged app instead starts the PyInstaller backend executable. Both run the same Python source, but packaging-specific behavior still requires a packaged smoke test.
 
 ## Windows workspace and ACL safety
 

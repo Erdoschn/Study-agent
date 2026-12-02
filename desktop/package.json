@@ -7,6 +7,7 @@
   "main": ".vite/build/main.cjs",
   "scripts": {
     "start": "node scripts/windows-acl-preflight.mjs && electron-forge start",
+    "dev": "npm run start",
     "preflight:windows": "node scripts/windows-acl-preflight.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "build:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1",
