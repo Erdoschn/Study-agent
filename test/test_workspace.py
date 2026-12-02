@@ -137,3 +137,15 @@ def test_workspace_context_is_isolated_by_conversation_and_propagated_to_roles(t
         assert second is not None
         assert second.workspace_root == str(other)
         assert second.workspace_root != first.workspace_root
+
+
+
+def test_workspace_write_content_is_redacted_from_agent_history():
+    secret_document = "do not leak this lesson content"
+    safe = ToolExecutor.audit_arguments(
+        "workspace_write",
+        {"path": "outputs/lesson.md", "content": secret_document},
+    )
+    assert safe["path"] == "outputs/lesson.md"
+    assert secret_document not in safe["content"]
+    assert "characters" in safe["content"]
