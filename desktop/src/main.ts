@@ -360,7 +360,8 @@ function emitSseFrame(
   frame: string,
   requestId: string,
   sender: Electron.WebContents,
-  appendContent?: (text: string) => void
+  appendContent?: (text: string) => void,
+  observeStatus?: (text: string) => void
 ): boolean {
   const data = frame
     .split(/\r?\n/)
@@ -380,6 +381,7 @@ function emitSseFrame(
   const delta = choice.delta || {};
   if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
     sendChatEvent(sender, { requestId, type: "status", text: delta.reasoning_content });
+    observeStatus?.(delta.reasoning_content);
   }
   if (typeof delta.content === "string" && delta.content) {
     sendChatEvent(sender, { requestId, type: "delta", text: delta.content });
@@ -479,21 +481,62 @@ async function runChat(
     const decoder = new TextDecoder();
     let buffer = "";
     let streamDone = false;
+    let agentCompletedAt = 0;
+    const observeStatus = (text: string) => {
+      if (text.includes("Agent 完成") && !agentCompletedAt) {
+        agentCompletedAt = Date.now();
+      }
+    };
     while (!streamDone) {
-      const result = await reader.read();
+      const remainingWatchdogMs = agentCompletedAt
+        ? 30_000 - (Date.now() - agentCompletedAt)
+        : 5 * 60_000;
+      if (remainingWatchdogMs <= 0) {
+        throw new Error("Agent 已完成，但 Python 后端未返回最终结束帧。请重启 Python backend 后重试。");
+      }
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await Promise.race([
+          reader.read(),
+          new Promise<never>((_resolve, reject) => {
+            watchdog = setTimeout(() => reject(new Error(
+              agentCompletedAt
+                ? "Agent 已完成，但最终响应流没有结束。请重启 Python backend 后重试。"
+                : "等待 Agent 响应超时。请检查 Python backend 日志或重试。"
+            )), remainingWatchdogMs);
+          })
+        ]);
+      } finally {
+        if (watchdog) clearTimeout(watchdog);
+      }
       if (result.done) break;
       buffer = (buffer + decoder.decode(result.value, { stream: true })).replace(/\r\n/g, "\n");
       let boundary = buffer.indexOf("\n\n");
       while (boundary >= 0) {
         const frame = buffer.slice(0, boundary);
         buffer = buffer.slice(boundary + 2);
-        if (emitSseFrame(frame, request.requestId, event.sender, (text) => { collectedContent += text; })) streamDone = true;
+        if (emitSseFrame(
+          frame,
+          request.requestId,
+          event.sender,
+          (text) => { collectedContent += text; },
+          observeStatus
+        )) streamDone = true;
         if (streamDone) break;
         boundary = buffer.indexOf("\n\n");
       }
     }
     buffer = (buffer + decoder.decode()).replace(/\r\n/g, "\n");
-    if (buffer.trim()) emitSseFrame(buffer, request.requestId, event.sender, (text) => { collectedContent += text; });
+    if (buffer.trim()) {
+      emitSseFrame(
+        buffer,
+        request.requestId,
+        event.sender,
+        (text) => { collectedContent += text; },
+        observeStatus
+      );
+    }
     if (controller.signal.aborted) throw new Error("请求已取消。");
     sendChatEvent(event.sender, { requestId: request.requestId, type: "done" });
     return { content: collectedContent };
@@ -502,6 +545,7 @@ async function runChat(
       throw error;
     }
     const message = error instanceof Error ? error.message : String(error);
+    controller.abort();
     return { content: collectedContent, error: message };
   } finally {
     activeRequests.delete(request.requestId);
