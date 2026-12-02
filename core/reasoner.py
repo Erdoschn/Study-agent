@@ -392,7 +392,7 @@ class AgentReasoner:
         if not isinstance(data, dict):
             raise RuntimeError("Reasoner JSON 解析失败：顶层结果必须是对象。")
         action = str(data.get("action", "")).upper()
-        if action not in {"SEARCH", "CALCULATE", "VERIFY", "ASSESS", "ANSWER", "STOP"}:
+        if action not in {"SEARCH", "CALCULATE", "VERIFY", "ASSESS", "TOOL", "ANSWER", "STOP"}:
             raise RuntimeError(f"未知 action：{action}")
         arguments = data.get("arguments", {})
         if not isinstance(arguments, dict):
@@ -415,6 +415,8 @@ class AgentReasoner:
             raise RuntimeError(
                 f"action={action} 与 tool={tool} 不一致，应为 {expected_tool}。"
             )
+        if action == "TOOL" and not tool:
+            raise RuntimeError("action=TOOL 必须提供 tool 名称。")
         claims = AgentReasoner._normalize_claims(data.get("claims", []))
         evidence_relevance = data.get("evidence_relevance", [])
         if not isinstance(evidence_relevance, list):
