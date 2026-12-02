@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { ProviderEditorInput, ProviderSummary } from "../types";
 
@@ -58,7 +59,7 @@ export function ProviderManager({ providers, disabled = false, onSave, onDelete 
     setEditorOpen(true);
   };
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
     setFormError("");
