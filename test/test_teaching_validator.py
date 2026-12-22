@@ -67,7 +67,7 @@ def test_validator_build_prompt_contains_draft_and_context():
     assert "矩母函数是……" in prompt
     assert "Moment generating functions" in prompt
     assert "conceptual" in prompt
-    from config.prompt_config import get_prompt
+    from core.prompt_config import get_prompt
     assert "evidence_quote" in get_prompt("study_agent.teaching_validator")
 
 
