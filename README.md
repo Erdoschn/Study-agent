@@ -213,6 +213,8 @@ These are active engineering and research questions, not capabilities to claim a
 - [Learner-conditioned AI evaluation rubric](docs/learner-conditioned-evaluation-rubric.md)
 - [Pilot benchmark dataset](examples/learner_conditioned_pilot_v1.jsonl)
 - [Pilot dataset audit](docs/learner-conditioned-pilot-dataset-audit.md)
+- [Independent review pack](docs/learner-conditioned-independent-review-pack-v1.md)
+- [Independent review prompts and log template](docs/learner-conditioned-independent-review-prompts-v1.md)
 
 ## Project status
 
