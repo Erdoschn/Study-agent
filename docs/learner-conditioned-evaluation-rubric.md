@@ -111,13 +111,13 @@ This dimension is also a quality gate. Record each material error separately wit
 
 After scoring each response independently, compare A, B, and C against the same target learner profile and objective.
 
-For each pair (A vs B, A vs C, B vs C), record one of:
+For each pair (A vs B, A vs C, B vs C), record one of the following values in the order shown (first response, tie, second response):
 
-- first response clearly better;
-- first response slightly better;
-- approximately tied;
-- second response slightly better;
-- second response clearly better.
+- `first_clear`: first response clearly better;
+- `first_slight`: first response slightly better;
+- `tie`: approximately tied;
+- `second_slight`: second response slightly better;
+- `second_clear`: second response clearly better.
 
 Also select the main reason(s): better learner fit, better prerequisite alignment, better misconception handling, better conceptual explanation, better cognitive-load management, better factual correctness, no meaningful difference, or other (explain).
 
@@ -191,7 +191,7 @@ Store one evaluation object per evaluator per target profile-task response set. 
   "benchmark_version": "1.0",
   "rubric_version": "1.0",
   "item_id": "softmax-stability-profile-a",
-  "target_profile_id": "profile-a",
+  "target_profile_id": "softmax-a",
   "evaluator_id": "evaluator-1",
   "evaluator_model": "record exact model identifier when available",
   "provider": "record provider",
@@ -225,7 +225,7 @@ Store one evaluation object per evaluator per target profile-task response set. 
   },
   "pairwise": {
     "A_vs_B": {
-      "preference": "A|A_slight|tie|B_slight|B",
+      "preference": "first_clear|first_slight|tie|second_slight|second_clear",
       "reasons": ["learner_fit"],
       "rationale": "Evidence-based comparison."
     },
