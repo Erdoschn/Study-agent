@@ -46,8 +46,8 @@ Run [the Python fixture](../examples/learner_conditioned_python_fixtures_v1.py) 
 - b = a binds two names to the same list; it does not copy the list.
 - Mutating the shared list through a is visible through b.
 - Rebinding a to a new list does not change b's binding.
-- Mutating a list parameter is visible to the caller.
-- Rebinding the local parameter does not replace the caller's variable binding.
+- Mutating the passed list object through a parameter, before rebinding that parameter, is visible to the caller.
+- Rebinding the local parameter with simple assignment does not replace the caller's variable binding. This discussion concerns rebinding a name with `name = value`; it does not imply that every assignment form is non-mutating (for example, slice assignment and some augmented assignments can mutate an object).
 
 The script prints success messages only after all checks pass. Because checks raise `RuntimeError` directly, they remain active when run with `python -O`.
 
@@ -79,7 +79,7 @@ All left-side customers remain; unmatched right-side columns are NULL.
 |---|---:|---|
 | Ada | 101 | paid |
 
-The predicate rejects NULL-extended rows because `NULL = 'paid'` evaluates to NULL/UNKNOWN, and it also rejects non-paid matches. Grace's pending order is filtered out, and Linus's NULL-extended row is filtered out. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
+The predicate rejects Ada's and Grace's pending matched rows because `pending = 'paid'` is false, and rejects Linus's NULL-extended row because `NULL = 'paid'` evaluates to NULL/UNKNOWN. Grace is removed because her matched pending row fails the filter; she did not receive a NULL-extended row in Q3. Linus is removed because his unmatched row was NULL-extended. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
 
 ### Q4 — same predicate in ON
 | customer_name | order_id | status |
