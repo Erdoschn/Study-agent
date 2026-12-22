@@ -42,14 +42,14 @@ The definition is P(A | B) = P(A ∩ B)/P(B), provided P(B) > 0. The reverse con
 
 ## 3. Python mutability and references
 
-Run [the Python fixture](../examples/learner_conditioned_python_fixtures_v1.py) with Python 3. It asserts that:
+Run [the Python fixture](../examples/learner_conditioned_python_fixtures_v1.py) with Python 3. It uses explicit runtime checks (not `assert`) to verify that:
 - b = a binds two names to the same list; it does not copy the list.
 - Mutating the shared list through a is visible through b.
 - Rebinding a to a new list does not change b's binding.
 - Mutating a list parameter is visible to the caller.
 - Rebinding the local parameter does not replace the caller's variable binding.
 
-The script prints success messages only after all assertions pass.
+The script prints success messages only after all checks pass. Because checks raise `RuntimeError` directly, they remain active when run with `python -O`.
 
 ## 4. SQL JOIN semantics (SQLite 3)
 
@@ -104,7 +104,7 @@ The following sources were checked for the claims used in this reference artifac
 1. **Softmax:** SciPy documentation, `scipy.special.softmax`, formula and implementation note that shifting is used to avoid overflow: https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.softmax.html
 2. **Numerical analysis:** P. Blanchard, D. J. Higham, and N. J. Higham (2021), “Accurately computing the log-sum-exp and softmax functions,” *IMA Journal of Numerical Analysis*, 41(4), DOI: https://doi.org/10.1093/imanum/draa038
 3. **Conditional probability:** OpenStax, *Introductory Statistics 2e*, Section 3.1, “Terminology,” including the definition and the condition P(B)>0: https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology
-4. **Python object references and aliasing:** Python Tutorial, Section 9.1, “A Word About Names and Objects”: https://docs.python.org/3/tutorial/classes.html#id2
+4. **Python object references and aliasing:** Python Tutorial, Section 9.1, “A Word About Names and Objects”: https://docs.python.org/3/tutorial/classes.html#a-word-about-names-and-objects
 5. **Python argument semantics:** Python Programming FAQ, “How do I write a function with output parameters (call by reference)?”: https://docs.python.org/3/faq/programming.html#how-do-i-write-a-function-with-output-parameters-call-by-reference
 6. **SQLite joins and filtering:** SQLite SELECT documentation, join processing and WHERE-clause filtering: https://www.sqlite.org/lang_select.html
 
