@@ -113,6 +113,8 @@ def test_python_reference_fixture_runs_normally_and_optimized():
     import subprocess
     import sys
 
+    from pathlib import Path
+
     root = Path(__file__).resolve().parents[1]
     fixture = root / "examples" / "learner_conditioned_python_fixtures_v1.py"
     for flags in ([], ["-O"]):
@@ -128,6 +130,8 @@ def test_python_reference_fixture_runs_normally_and_optimized():
 
 def test_sqlite_reference_fixture_executes_and_matches_all_expected_rows():
     import sqlite3
+
+    from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     fixture = root / "examples" / "learner_conditioned_sqlite_fixtures_v1.sql"
