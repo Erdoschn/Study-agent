@@ -17,7 +17,7 @@ def test_example_learner_adaptation_cases_are_valid():
     cases = load_cases(root / "examples" / "learner_adaptation_cases.example.jsonl")
 
     assert len(cases) == 2
-    assert cases[0]["id"] == "attention-weak-softmax"
+    assert cases[0]["id"] == "softmax-weak"
     assert cases[0]["learner_evidence"][0]["repetitions"] == 5
 
 
