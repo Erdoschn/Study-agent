@@ -62,7 +62,8 @@ Each JSONL output row contains:
 - learner state before the question;
 - TaskAnalyzer summary and Teacher's derived strategy;
 - final answer, completion/error indicators, action trace, evidence count, and timing/validation metrics;
-- model name and reasoning effort for TaskAnalyzer, Teacher, and TeachingValidator, plus the model recorded for each Agent action.
+- model name and reasoning effort for TaskAnalyzer, Teacher, and TeachingValidator, plus the model recorded for each Agent action;
+- initial confirmed validation-error count, unresolved confirmed-error count after the latest audit, remaining errors after revision, and whether the revision passed independent revalidation.
 
 The output path should remain local and should not be committed if it contains private provider or evaluation information.
 
