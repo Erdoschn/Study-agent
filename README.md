@@ -127,10 +127,10 @@ The repository includes a small exploratory runner comparing two conditions on t
 - **learner-aware:** a separate graph seeded with explicit synthetic assessment evidence from the case file.
 
 ~~~powershell
-python scripts/evaluate_learner_adaptation.py examples/learner_adaptation_cases.example.jsonl --output data/benchmarks/learner-adaptation-results.jsonl
+python scripts/evaluate_learner_adaptation.py examples/learner_adaptation_cases.example.jsonl --model gpt-5-mini --output data/benchmarks/learner-adaptation-results.jsonl
 ~~~
 
-The runner records the learner state before the question, TaskAnalyzer output, Teacher strategy, answer, actions, timing, and execution metrics. Use --repeats 3 or more for exploratory repeated runs. Use --allow-paid only when paid-model use is intentional.
+The required --model argument pins TaskAnalyzer, Agent actions, Teacher, and TeachingValidator to one exact local model entry. The runner records role-level model names and reasoning effort alongside learner state, Teacher strategy, answer, actions, timing, and execution metrics. Use --repeats 3 or more for exploratory repeated runs. Use --allow-paid only when paid-model use is intentional.
 
 This runner is an **output-comparison harness**, not an automatic pedagogical-quality judge. Review the paired outputs with the rubric in [Learner adaptation evaluation](docs/learner-adaptation-evaluation.md). Synthetic profile evidence is test input, not real student data. A small model-output comparison cannot establish causal improvements in learning.
 
