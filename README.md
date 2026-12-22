@@ -207,7 +207,8 @@ These are active engineering and research questions, not capabilities to claim a
 - [Epistemic accuracy roadmap](docs/epistemic-accuracy-roadmap.md)
 - [Security review and self-evolution roadmap](docs/security-review-self-evolution-roadmap.md)
 - [Token usage observability](docs/token-usage-observability.md)
-- [Learner adaptation evaluation](docs/learner-adaptation-evaluation.md)
+- [Learner adaptation evaluation protocol](docs/learner-adaptation-evaluation.md)
+- [Learner adaptation blind review results](docs/learner-adaptation-blind-review-results.md)
 
 ## Project status
 
