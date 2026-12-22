@@ -137,3 +137,22 @@ def test_quote_anchoring_ignores_whitespace_differences():
 
     assert result["status"] == "REVISE"
     assert result["claims"][0]["verdict"] == "ERROR"
+
+
+
+def test_unanchored_error_cannot_leave_validator_status_as_pass():
+    result = TeachingValidator._normalize_result({
+        "status": "PASS",
+        "claims": [{
+            "claim": "Subtracting the max eliminates underflow.",
+            "verdict": "ERROR",
+            "severity": "major",
+            "correction": "It prevents overflow, not underflow.",
+            "evidence_quote": "Subtracting the max eliminates underflow.",
+        }],
+    }, candidate_answer=(
+        "Subtracting the maximum does not eliminate underflow; it prevents overflow."
+    ))
+
+    assert result["status"] == "UNCERTAIN"
+    assert result["claims"][0]["verdict"] == "UNCERTAIN"
