@@ -95,4 +95,40 @@ See [reference answers and fixtures](learner-conditioned-reference-and-fixtures.
 
 ## 8. Reproducibility evidence still required
 
-The prior audit did not preserve exact interpreter/database versions, full commands, stdout transcripts, or hashes. Those omissions are acknowledged rather than backfilled from memory. The revised fixtures must be executed and their evidence recorded before freeze. In particular, Python checks must pass with and without `-O`; SQL results must be captured from the declared SQLite runtime.
+The prior audit did not preserve exact interpreter/database versions, full commands, stdout transcripts, or hashes. Those omissions are acknowledged rather than backfilled from memory. The revised fixtures were smoke-tested in a temporary working copy of the committed fixture contents. Python checks passed both normally and with `-O`; the SQL fixture script executed successfully in an in-memory SQLite database and all four result sets matched the expected tables. The exact commands, runtime versions, and outputs are recorded below. A final check and file-hash capture must still be repeated from the exact frozen commit.
+
+
+## 9. Revision execution record
+
+**Environment**
+- Python: 3.13.5
+- SQLite runtime linked to Python's `sqlite3` module: 3.46.1
+- Database: in-memory SQLite database (`:memory:`)
+- Execution location: temporary working copies in the assistant's isolated execution environment; no user machine or production database was accessed.
+
+**Python commands**
+```bash
+python /tmp/learner_conditioned_python_fixtures_v1.py
+python -O /tmp/learner_conditioned_python_fixtures_v1.py
+```
+
+Both commands exited with status 0 and printed:
+```text
+PASS: alias mutation and rebinding.
+PASS: function-parameter mutation and local rebinding.
+```
+
+**SQLite execution**
+The SQL fixture was executed using Python's standard-library `sqlite3` module:
+```python
+con = sqlite3.connect(":memory:")
+con.executescript(sql_fixture_contents)
+```
+The four SELECT statements were then executed individually to capture their result sets. All matched the reference tables:
+
+- Q1: Ada/101/paid; Ada/102/pending; Grace/103/pending.
+- Q2: Q1 rows plus Linus/NULL/NULL.
+- Q3: Ada/101/paid only.
+- Q4: Ada/101/paid; Grace/NULL/NULL; Linus/NULL/NULL.
+
+**Limitations of this record:** the temporary fixture copies were created from the exact file contents fetched from the target branch during this revision, but the commands were not run from a checkout of the eventual frozen commit. This is a revision smoke test, not the final freeze verification. No claim is made that these checks validate the synthetic profiles or evaluator reliability.
