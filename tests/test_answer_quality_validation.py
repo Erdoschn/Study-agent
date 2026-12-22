@@ -41,6 +41,7 @@ def _error(claim="1.23 N/C", correction="1.32 N/C", severity="minor"):
         "verdict": "ERROR",
         "severity": severity,
         "correction": correction,
+        "evidence_quote": claim,
     }
 
 
@@ -49,7 +50,7 @@ def test_validator_minor_errors_trigger_revision():
         "status": "PASS",
         "claims": [_error()],
         "summary": "One confirmed minor arithmetic error.",
-    })
+    }, candidate_answer="The answer is 1.23 N/C.")
 
     assert result["status"] == "REVISE"
     assert TeachingValidator.revision_findings(result) == [_error()]
