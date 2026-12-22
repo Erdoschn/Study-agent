@@ -13,7 +13,7 @@ def test_normalize_marks_major_error_for_revision():
             "evidence_quote": "三阶矩就是偏度",
         }],
         "summary": "发现概念错误。",
-    })
+    }, candidate_answer="三阶矩就是偏度")
 
     assert result["status"] == "REVISE"
     assert len(TeachingValidator.revision_findings(result)) == 1
@@ -30,7 +30,7 @@ def test_minor_confirmed_error_triggers_revision():
             "evidence_quote": "计算结果的单位转换错误",
         }],
         "summary": "仅风格/轻微问题。",
-    })
+    }, candidate_answer="计算结果的单位转换错误")
 
     assert result["status"] == "REVISE"
     assert TeachingValidator.revision_findings(result) == [{
