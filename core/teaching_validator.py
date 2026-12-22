@@ -38,8 +38,13 @@ class TeachingValidator:
                     return None
         return None
 
+    @staticmethod
+    def _normalize_quote_text(value: str) -> str:
+        """Normalize whitespace and case for exact-quote anchoring."""
+        return " ".join(str(value or "").split()).casefold()
+
     @classmethod
-    def _normalize_result(cls, data):
+    def _normalize_result(cls, data, *, candidate_answer: str | None = None):
         if not isinstance(data, dict):
             return {"status": "UNCERTAIN", "claims": [], "summary": "Validator 没有返回可解析的结构化结果。"}
         status = str(data.get("status", "UNCERTAIN")).upper()
@@ -59,8 +64,23 @@ class TeachingValidator:
                     severity = "minor"
                 claim = str(item.get("claim", "")).strip()
                 correction = str(item.get("correction", "")).strip()
+                evidence_quote = str(item.get("evidence_quote", "")).strip()
+                if verdict == "ERROR":
+                    answer_text = cls._normalize_quote_text(candidate_answer or "")
+                    quote_text = cls._normalize_quote_text(evidence_quote)
+                    # A model-reported error is actionable only when it points to
+                    # text that is actually present in the candidate answer.
+                    if not quote_text or quote_text not in answer_text:
+                        verdict = "UNCERTAIN"
+                        correction = ""
                 if claim:
-                    claims.append({"claim": claim, "verdict": verdict, "severity": severity, "correction": correction})
+                    claims.append({
+                        "claim": claim,
+                        "verdict": verdict,
+                        "severity": severity,
+                        "correction": correction,
+                        "evidence_quote": evidence_quote,
+                    })
         confirmed_errors = [item for item in claims if item["verdict"] == "ERROR"]
         if confirmed_errors:
             status = "REVISE"
@@ -275,7 +295,10 @@ class TeachingValidator:
             try:
                 debug.log("TeachingValidator", f"CALL LLM → {model.name} effort={choice.effort or 'default'}")
                 raw = call_model_with_effort(self.model_router, self.model_factory.create(model), self.SYSTEM_PROMPT, prompt, json_mode=True, reasoning_effort=choice.effort, reasoning_effort_param=getattr(model, "reasoning_effort_param", None), deep_thinking=getattr(getattr(state, "task_analysis", None), "deep_thinking", None))
-                result = self._normalize_result(self._extract_json(raw))
+                result = self._normalize_result(
+                    self._extract_json(raw),
+                    candidate_answer=draft_answer,
+                )
                 self.model_router.registry.record_success(model.name, "verification")
                 result["attempted"] = True
                 result["attempts"] = attempts
