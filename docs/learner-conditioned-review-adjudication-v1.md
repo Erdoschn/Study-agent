@@ -55,3 +55,10 @@ This is convergent AI-assisted evidence, not human expert validation. Reviewer a
 ## 6. Scope and disclosure
 
 This adjudication was authored by the project developer with AI assistance, based on two AI review outputs and repository artifacts. It is not an independent human adjudication panel. The benchmark remains a synthetic, AI-assisted exploratory evaluation and does not measure real learner learning, retention, or transfer.
+
+
+## 7. Follow-up implementation after adjudication
+
+The initial audit found no dedicated runner for the three-condition pilot. A separate offline request builder has since been added at `scripts/prepare_learner_conditioned_pilot.py`, with tests at `tests/test_learner_conditioned_pilot_runner.py`. It creates the 48 planned request records, applies the same-topic profile swap, randomizes condition order from a recorded seed, keeps target/supplied profile IDs outside model messages, and hashes each exact message payload. It deliberately excludes prerequisites and evaluator-only annotations from generator messages.
+
+This resolves the missing request-construction layer, but not the full execution audit. The builder does not call a provider; actual model execution, response capture, retries, and effective-parameter verification remain outstanding. The benchmark remains not frozen.
