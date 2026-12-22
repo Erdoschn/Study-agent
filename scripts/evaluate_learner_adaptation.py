@@ -122,7 +122,10 @@ def seed_learner_evidence(agent: Any, evidence: list[dict[str, Any]]) -> None:
 def _task_analysis_summary(analysis: Any) -> dict[str, Any] | None:
     if analysis is None:
         return None
-    fields = ("task_type", "domain", "goal", "difficulty", "required_tools", "external_facts_needed")
+    fields = (
+        "task_type", "domain", "goal", "difficulty", "required_tools",
+        "external_facts_needed", "model_name", "reasoning_effort",
+    )
     return {
         field: getattr(analysis, field)
         for field in fields
@@ -196,7 +199,13 @@ def run_condition(
                     "reasoner_steps",
                     "tool_calls",
                     "route_fallback",
+                    "teaching_model",
+                    "teaching_effort",
                     "teaching_validation_status",
+                    "teaching_validation_model",
+                    "teaching_validation_effort",
+                    "teaching_validation_major_errors",
+                    "teaching_validation_confirmed_errors",
                     "teaching_answer_verified",
                 )
                 if key in metrics
