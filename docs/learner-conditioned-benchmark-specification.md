@@ -140,6 +140,10 @@ Potential additional topics include Bayes' theorem, gradient descent, Python sco
 
 The response count is a generation count, not a count of independent learners or independent topic samples.
 
+## 5.1 Pilot dataset draft
+
+The initial eight-item pilot dataset is stored at [examples/learner_conditioned_pilot_v1.jsonl](../examples/learner_conditioned_pilot_v1.jsonl). Its first-pass structural and conceptual review is documented in [Pilot benchmark v1: dataset audit](learner-conditioned-pilot-dataset-audit.md). The dataset is a draft: Python/SQL examples and source references still require item-level verification before freeze and generation.
+
 ## 6. Controls and execution requirements
 
 Within each profile-task tuple, keep constant across conditions:
