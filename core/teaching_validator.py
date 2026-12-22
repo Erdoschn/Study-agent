@@ -51,6 +51,7 @@ class TeachingValidator:
         if status not in {"PASS", "REVISE", "UNCERTAIN"}:
             status = "UNCERTAIN"
         claims = []
+        unanchored_errors = False
         raw_claims = data.get("claims", [])
         if isinstance(raw_claims, list):
             for item in raw_claims[:30]:
@@ -73,6 +74,7 @@ class TeachingValidator:
                     if not quote_text or quote_text not in answer_text:
                         verdict = "UNCERTAIN"
                         correction = ""
+                        unanchored_errors = True
                 if claim:
                     claims.append({
                         "claim": claim,
@@ -84,7 +86,7 @@ class TeachingValidator:
         confirmed_errors = [item for item in claims if item["verdict"] == "ERROR"]
         if confirmed_errors:
             status = "REVISE"
-        elif status == "REVISE":
+        elif unanchored_errors or status == "REVISE":
             status = "UNCERTAIN"
         return {"status": status, "claims": claims, "summary": str(data.get("summary", "")).strip()[:1000]}
 
