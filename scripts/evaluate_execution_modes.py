@@ -1,12 +1,10 @@
-"""Evaluate StudyAgent under the single full Agent Loop.
+"""Evaluate StudyAgent using the single full Agent Loop.
 
 Input JSONL:
-  {"id": "q1", "question": "什么是 Transformer？"}
-  {"id": "q2", "question": "2025 年 Transformer attention 有哪些优化？"}
+  {"id": "q1", "question": "What is Transformer?"}
 
 Run:
-  python scripts/evaluate_execution_modes.py dataset.jsonl --mode adaptive --output results.jsonl
-  python scripts/evaluate_execution_modes.py dataset.jsonl --mode all --output results.jsonl
+  python scripts/evaluate_execution_modes.py dataset.jsonl --output results.jsonl
 
 The script records execution mode, answer, errors, timing, step count,
 evidence count, tool calls, and routing metadata. It does not judge answer
