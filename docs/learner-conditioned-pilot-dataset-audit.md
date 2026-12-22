@@ -3,7 +3,7 @@
 **Dataset:** examples/learner_conditioned_pilot_v1.jsonl  
 **Specification:** learner-conditioned benchmark v1  
 **Audit type:** AI-assisted structural, conceptual, and executable-fixture review  
-**Status:** Revised draft; prior fixture execution is recorded, but exact environment evidence is incomplete; not frozen for generation
+**Status:** Revised draft; revision smoke tests are recorded, but final verification from the frozen commit is outstanding; not frozen for generation
 
 ## 1. Dataset structure
 
@@ -70,17 +70,16 @@ The softmax algebra and probability arithmetic were checked by direct derivation
 
 ## 5. Remaining checks before freeze
 
-1. Verify technical claims against authoritative references and record the actual sources used.
-2. Review whether each synthetic profile pair is sufficiently distinct while remaining plausible for the same topic.
-3. Review the reference answers and fixtures for clarity and unintended hints that could leak into generated responses.
-4. Freeze the benchmark file hash, rubric version, prompt version, and condition permutation mapping.
-5. Run a final schema/fixture check from the exact frozen commit before generating responses.
+1. Review whether each synthetic profile pair is sufficiently distinct while remaining plausible for the same topic.
+2. Review the reference answers and fixtures for clarity and unintended hints that could leak into generated responses.
+3. Freeze the benchmark file hash, rubric version, prompt version, and condition permutation mapping only after independent review.
+4. Run a final schema/fixture check from the exact frozen commit before generating responses.
 
 This is an AI-assisted first-pass review, not independent subject-matter expert validation. Fixture execution verifies the specified code and SQL behavior; it does not validate profile realism, prompt efficacy, or evaluator reliability.
 
 ## 6. Interpretation
 
-The dataset has passed initial structural checks and the committed Python/SQLite fixtures have executed successfully. It is therefore more technically specified than the initial draft, but it is **not yet a frozen or externally validated benchmark**. Synthetic profiles and AI-assisted review may contain systematic errors and bias. Do not describe these checks as human expert validation or as evidence of real learner outcomes.
+The dataset has passed initial structural checks. The revised Python and SQLite fixture contents also passed a revision smoke test recorded in Section 9, but that test used temporary working copies rather than a checkout of the eventual frozen commit. The dataset is therefore more technically specified than the initial draft, but it is **not yet a frozen or externally validated benchmark**. Synthetic profiles and AI-assisted review may contain systematic errors and bias. Do not describe these checks as human expert validation or as evidence of real learner outcomes.
 
 
 ## 7. Authoritative references added in revision
