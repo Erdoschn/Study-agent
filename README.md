@@ -209,6 +209,10 @@ These are active engineering and research questions, not capabilities to claim a
 - [Token usage observability](docs/token-usage-observability.md)
 - [Learner adaptation evaluation protocol](docs/learner-adaptation-evaluation.md)
 - [Learner adaptation blind review results](docs/learner-adaptation-blind-review-results.md)
+- [Learner-conditioned benchmark specification](docs/learner-conditioned-benchmark-specification.md)
+- [Learner-conditioned AI evaluation rubric](docs/learner-conditioned-evaluation-rubric.md)
+- [Pilot benchmark dataset](examples/learner_conditioned_pilot_v1.jsonl)
+- [Pilot dataset audit](docs/learner-conditioned-pilot-dataset-audit.md)
 
 ## Project status
 
