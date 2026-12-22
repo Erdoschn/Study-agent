@@ -13,7 +13,7 @@ Each case is run in two isolated fresh agents:
 - **stateless:** the agent starts with an empty learner Knowledge Graph;
 - **learner-aware:** the agent starts with a separate Knowledge Graph seeded from the case's explicit synthetic assessment records.
 
-Both conditions receive the same question and use the same locally configured provider/model list. The script alternates condition order across cases and repeats. Each run has a fresh SQLite file so state cannot leak between conditions.
+Both conditions receive the same question and are restricted to one explicitly selected model key from the local configuration (for the current benchmark, use `gpt-5-mini`). The script records the selected model for TaskAnalyzer, each Agent action, Teacher, and TeachingValidator so a run can be checked for role-level consistency. The script alternates condition order across cases and repeats. Each run has a fresh SQLite file so state cannot leak between conditions.
 
 Before the question is sent, the runner calls the learner-state accessor to synchronize the seeded graph into the teaching-facing StudentState. This matters because TaskAnalyzer runs before the normal per-request graph synchronization in StudyAgent.run.
 
@@ -51,10 +51,10 @@ All example evidence is synthetic fixture data. Do not put real student records 
 Configure at least one model in the local config/providers.json first.
 
 ~~~powershell
-python scripts/evaluate_learner_adaptation.py examples/learner_adaptation_cases.example.jsonl --output data/benchmarks/learner-adaptation-results.jsonl --repeats 3
+python scripts/evaluate_learner_adaptation.py examples/learner_adaptation_cases.example.jsonl --model gpt-5-mini --output data/benchmarks/learner-adaptation-results.jsonl --repeats 3
 ~~~
 
-The script uses the locally configured model list without refreshing provider catalogs. Paid models remain disallowed unless --allow-paid is explicitly supplied.
+The `--model` value must exactly match a model key in local `config/providers.json`. The evaluator filters the model registry to that single entry for every role; if the model is missing or disabled, the run fails rather than silently selecting another model. Paid models remain disallowed unless `--allow-paid` is explicitly supplied.
 
 Each JSONL output row contains:
 
