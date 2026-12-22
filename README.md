@@ -127,7 +127,7 @@ The repository includes a small exploratory runner comparing two conditions on t
 - **learner-aware:** a separate graph seeded with explicit synthetic assessment evidence from the case file.
 
 ~~~powershell
-python -m scripts.evaluate_learner_adaptation examples/learner_adaptation_cases.example.jsonl --output data/benchmarks/learner-adaptation-results.jsonl
+python scripts/evaluate_learner_adaptation.py examples/learner_adaptation_cases.example.jsonl --output data/benchmarks/learner-adaptation-results.jsonl
 ~~~
 
 The runner records the learner state before the question, TaskAnalyzer output, Teacher strategy, answer, actions, timing, and execution metrics. Use --repeats 3 or more for exploratory repeated runs. Use --allow-paid only when paid-model use is intentional.

@@ -51,7 +51,7 @@ All example evidence is synthetic fixture data. Do not put real student records 
 Configure at least one model in the local config/providers.json first.
 
 ~~~powershell
-python -m scripts.evaluate_learner_adaptation examples/learner_adaptation_cases.example.jsonl --output data/benchmarks/learner-adaptation-results.jsonl --repeats 3
+python scripts/evaluate_learner_adaptation.py examples/learner_adaptation_cases.example.jsonl --output data/benchmarks/learner-adaptation-results.jsonl --repeats 3
 ~~~
 
 The script uses the locally configured model list without refreshing provider catalogs. Paid models remain disallowed unless --allow-paid is explicitly supplied.
