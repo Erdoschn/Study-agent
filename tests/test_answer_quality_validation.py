@@ -88,6 +88,8 @@ def test_teacher_independently_rechecks_answer_after_revision():
     assert state.metrics["teaching_revision_verified"] is True
     assert state.metrics["teaching_answer_verified"] is True
     assert state.metrics["teaching_validation_status"] == "PASS"
+    assert state.metrics["teaching_validation_initial_confirmed_errors"] == 1
+    assert state.metrics["teaching_validation_confirmed_errors"] == 0
     assert state.metrics["teaching_revision_errors_remaining"] == 0
 
 
@@ -123,6 +125,8 @@ def test_teacher_warns_when_revised_answer_still_has_confirmed_errors():
     assert "待核对：revised value" in result
     assert state.metrics["teaching_revision_verified"] is False
     assert state.metrics["teaching_answer_verified"] is False
+    assert state.metrics["teaching_validation_initial_confirmed_errors"] == 1
+    assert state.metrics["teaching_validation_confirmed_errors"] == 1
     assert state.metrics["teaching_revision_errors_remaining"] == 1
 
 
