@@ -1,0 +1,262 @@
+# Learner-conditioned benchmark specification v1
+
+**Project type:** Independent personal software project  
+**Evaluation type:** AI-assisted exploratory benchmark  
+**Status:** Design specification; benchmark data and runs are not yet frozen  
+**Version:** 1.0
+
+## 1. Purpose
+
+This benchmark evaluates whether Study Agent uses learner-state information to produce teaching responses that are better matched to a learner's current knowledge and learning objective.
+
+The benchmark separates three claims:
+
+1. **State utilization:** does the system consume the supplied learner profile and change its analysis or teaching behavior?
+2. **Teaching adaptation:** is the response more suitable for the learner described by the profile?
+3. **Learning outcomes:** does the learner actually learn more, retain more, or transfer knowledge better?
+
+Version 1 evaluates the first two claims only. It does not measure real student learning outcomes.
+
+## 2. Research questions and hypotheses
+
+- **RQ1 — State utilization:** Does the learner-aware condition use the supplied profile in its task analysis and teaching strategy?
+- **RQ2 — Profile correctness:** Does a response generated with the correct learner profile receive better learner-fit evaluations than a stateless response?
+- **RQ3 — Profile specificity:** Does a response generated with the correct profile receive better learner-fit evaluations than one generated with a plausible but mismatched profile?
+- **RQ4 — Mismatch risk:** Does a mismatched profile cause inappropriate assumptions, omissions, or explanations?
+
+Pre-specified directional hypotheses:
+
+- H1: Correct Profile will show more profile-relevant adaptation than Stateless.
+- H2: Correct Profile will receive higher learner-fit ratings than Stateless.
+- H3: Correct Profile will receive higher learner-fit ratings than Shuffled Profile.
+- H4: Shuffled Profile may introduce profile-specific errors; its effect need not always be negative, and should be reported by case.
+
+These are hypotheses, not expected or guaranteed outcomes. Null, mixed, and negative results must be reported.
+
+## 3. Experimental conditions
+
+Each benchmark profile-task pair is evaluated under three conditions:
+
+| ID | Condition | Learner state supplied to the agent |
+|---|---|---|
+| A | Stateless | No learner profile; use the same task and instructional context |
+| B | Correct Profile | The profile written for the target learner |
+| C | Shuffled Profile | A different, plausible profile from the same topic, mismatched to the target learner |
+
+For condition C, choose another profile from the same topic rather than arbitrary unrelated data. With two profiles, swap the profiles; with three profiles, use a pre-defined cyclic permutation. The evaluator always judges all three responses against the **target** profile, not the profile supplied to condition C.
+
+The benchmark must document which profile was supplied in each run and which target profile is used for evaluation.
+
+## 4. Unit of analysis and benchmark item schema
+
+A benchmark item is not just a question. It is a **topic + target learner profile + learning task** tuple.
+
+Each item must contain:
+
+- item_id, topic_id, and profile_id;
+- subject area, difficulty, and prerequisite concepts;
+- learning_objective — an observable capability the learner should demonstrate;
+- question — identical across the three conditions for a given item;
+- learner_profile — known, weak, unknown, and misconceptions;
+- expected_teaching_behaviors — a checklist of behaviors appropriate for this profile;
+- must_not_assume — unsupported assumptions the response should avoid;
+- correctness_criteria — key facts, derivations, or outputs required for a correct answer;
+- source_notes — authoritative references or verification notes for technical claims.
+
+Use concise, observable profile statements. Avoid vague labels such as "beginner", "advanced", or "visual learner" unless supported by explicit evidence.
+
+### Example profile structure
+
+~~~json
+{
+  "item_id": "softmax-stability-profile-a",
+  "topic_id": "softmax-numerical-stability",
+  "profile_id": "profile-a",
+  "learning_objective": "Explain why subtracting the maximum logit preserves softmax probabilities and improves numerical stability.",
+  "question": "Explain softmax and why subtracting the maximum logit before exponentiation improves numerical stability.",
+  "learner_profile": {
+    "known": ["linear algebra basics", "exponential functions"],
+    "weak": ["softmax normalization"],
+    "unknown": ["floating-point overflow"],
+    "misconceptions": [
+      "Subtracting the maximum logit changes the resulting probability distribution."
+    ]
+  },
+  "expected_teaching_behaviors": [
+    "Use the learner's known algebraic background without reteaching it at length.",
+    "Explain the shift-invariance of softmax.",
+    "Connect large exponentials to floating-point overflow."
+  ],
+  "must_not_assume": [
+    "The learner already understands log-sum-exp."
+  ],
+  "correctness_criteria": [
+    "State the softmax definition correctly.",
+    "Explain why a common additive shift leaves softmax unchanged.",
+    "Explain the numerical-stability motivation for subtracting the maximum."
+  ],
+  "source_notes": [
+    "Verify mathematical claims against a standard machine-learning or numerical-computing reference before freezing the item."
+  ]
+}
+~~~
+
+This is a schema example, not a frozen benchmark item. Final items must be technically audited before generation.
+
+## 5. Topic coverage and scale
+
+Use a staged design to limit cost and catch defects early.
+
+### Pilot
+
+| Dimension | Target |
+|---|---:|
+| Topics | 4 |
+| Profiles per topic | 2 |
+| Conditions per profile-task pair | 3 |
+| Repeats per condition | 2 |
+| Generated responses | 48 |
+
+Suggested pilot topics:
+
+1. Softmax and numerical stability
+2. Conditional probability vs. joint probability
+3. Python mutability and object references
+4. SQL JOIN semantics
+
+The pilot is for checking item quality, execution integrity, rubric clarity, and evaluator behavior. It is not intended to establish a general performance claim.
+
+### Main benchmark (only after pilot review)
+
+| Dimension | Target |
+|---|---:|
+| Topics | 8 |
+| Profiles per topic | 3 |
+| Conditions per profile-task pair | 3 |
+| Repeats per condition | 3 |
+| Generated responses | 216 |
+
+Potential additional topics include Bayes' theorem, gradient descent, Python scope, and database aggregation. Final selection should ensure diversity of concepts and avoid near-duplicate tasks.
+
+The response count is a generation count, not a count of independent learners or independent topic samples.
+
+## 6. Controls and execution requirements
+
+Within each profile-task tuple, keep constant across conditions:
+
+- generation model and exact model key;
+- provider and model parameters, including temperature and reasoning settings where available;
+- system and task prompts, except for the learner-state intervention itself;
+- tools, tool permissions, instructional materials, and response constraints;
+- question wording and expected learning objective;
+- code revision and benchmark version.
+
+Use a fresh isolated learner database for every run. Verify the initial state before sending the task and record the state actually visible to the teaching pipeline.
+
+Randomize condition execution order and blind response labels using a recorded seed. Do not alter or selectively omit generated answers. Record failures and retries; distinguish infrastructure failures from completed responses. A retry must retain a link to the original failed attempt.
+
+Record at minimum:
+
+- benchmark version, item/profile IDs, condition, replicate, and randomized order;
+- target profile ID and supplied profile ID;
+- repository commit SHA and runner version;
+- provider, exact model key, model parameters, and timestamp;
+- initial learner state, task analysis, selected teaching strategy, final answer;
+- tool/action trace, completion status, errors, and validation results.
+
+Do not include API keys, credentials, or private user records in benchmark artifacts.
+
+## 7. Evaluation unit and blinding
+
+For each target profile-task tuple, present the three generated responses as an anonymous A/B/C set.
+
+The evaluation packet includes the target learner profile, learning objective, original question, and the three responses. It must not reveal:
+
+- A/B/C generation condition;
+- supplied profile ID for each response;
+- replicate number, run order, or generation prompt;
+- the study hypothesis or preferred outcome.
+
+Randomize response order independently for each evaluator. Preserve a private mapping file so labels can be unblinded after ratings are finalized.
+
+This is **condition-blinded, learner-conditioned evaluation**. Evaluators intentionally see the target learner profile because suitability cannot be judged without it.
+
+## 8. Primary and secondary outcomes
+
+### Primary outcome
+
+- **Learner-fit score:** evaluator rating of how well the response matches the target learner's knowledge state and objective.
+
+### Secondary outcomes
+
+- prerequisite alignment;
+- misconception handling;
+- conceptual-understanding support;
+- cognitive-load management;
+- factual/technical correctness;
+- pairwise preference among A/B/C;
+- profile-specific adaptation evidence;
+- mismatch-related error rate.
+
+Correctness is also a quality gate. A response with a material factual or mathematical error must be flagged regardless of its learner-fit score.
+
+Do not collapse all dimensions into a single unqualified "teaching quality" score. Report the dimensions and correctness status separately.
+
+## 9. Analysis plan
+
+The primary contrasts are:
+
+1. Correct Profile vs. Stateless;
+2. Correct Profile vs. Shuffled Profile;
+3. Shuffled Profile vs. Stateless.
+
+Report, at minimum:
+
+- per-condition means and distributions for each rubric dimension;
+- paired differences by profile-task tuple;
+- pairwise preference proportions, including ties;
+- correctness failure counts and severity;
+- results by topic and learner profile;
+- evaluator-level scores and evaluator disagreement;
+- generation failures, missing ratings, and exclusions with reasons.
+
+Use profile-task tuple as the pairing unit. Repeated generations and multiple evaluator scores are nested observations, not independent learner samples. For this small exploratory benchmark, emphasize descriptive paired effects and uncertainty intervals; do not claim population-level significance from the number of generated responses alone.
+
+Freeze the primary outcome, contrasts, exclusion rules, and analysis script before running the main benchmark. Report negative and mixed results.
+
+## 10. AI-assisted annotation and evaluation disclosure
+
+This is an independent personal software project. AI systems may assist with:
+
+- drafting and labeling synthetic learner profiles;
+- proposing misconception labels and expected teaching behaviors;
+- scoring generated responses with the rubric;
+- auditing technical correctness and benchmark consistency;
+- summarizing evaluator disagreement and results.
+
+Record the model/provider, model identifier when available, prompt version, date, and raw output for each AI-assisted annotation or evaluation stage. Use more than one evaluator where feasible, and conduct targeted cross-checks on disagreements and high-severity findings.
+
+AI-generated labels and scores are fallible. Multiple AI evaluators do not constitute independent human expert validation. The project must disclose this limitation and must not describe AI ratings as human ratings.
+
+## 11. Scope and limitations
+
+- Learner profiles and benchmark cases are synthetic.
+- AI-assisted annotation and evaluation may contain systematic model bias, rubric interpretation bias, and correlated errors.
+- A model's preference for a response style is not proof that real learners prefer or benefit from it.
+- This benchmark does not measure retention, transfer, engagement, time-on-task, or actual learning gains.
+- Findings apply to the tested tasks, profiles, models, prompts, and implementation revision only.
+- Results are exploratory evidence about system behavior and AI-perceived instructional suitability, not conclusive evidence of educational effectiveness.
+
+A future real-learner study would require a separate protocol, appropriate consent, privacy safeguards, and any applicable institutional review.
+
+## 12. Freeze and change control
+
+Before the pilot:
+
+1. finalize the item schema and rubric;
+2. audit each item for technical correctness and profile coherence;
+3. freeze benchmark and prompt versions;
+4. generate the randomized evaluation packets;
+5. save the condition-label mapping separately.
+
+If a defect requires changing an item or rubric after results are observed, increment the benchmark or rubric version, document the reason, and do not silently combine results from different versions.
