@@ -5,7 +5,11 @@ from pathlib import Path
 import pytest
 
 from core.agent import StudyAgent
-from scripts.evaluate_learner_adaptation import load_cases, seed_learner_evidence
+from scripts.evaluate_learner_adaptation import (
+    _config_for_model,
+    load_cases,
+    seed_learner_evidence,
+)
 
 
 def test_example_learner_adaptation_cases_are_valid():
@@ -70,3 +74,32 @@ def test_seeded_evidence_changes_teaching_facing_learner_state(tmp_path):
 
     assert "linear algebra" in learner["known_topics"]
     assert "softmax" in learner["weak_topics"]
+
+
+
+def test_evaluation_config_is_pinned_to_one_model():
+    config = {
+        "providers": {"provider-a": {"enabled": True}},
+        "models": {
+            "gpt-5-mini": {"provider": "provider-a", "enabled": True},
+            "other-model": {"provider": "provider-a", "enabled": True},
+        },
+    }
+
+    pinned = _config_for_model(config, "gpt-5-mini")
+
+    assert list(pinned["models"]) == ["gpt-5-mini"]
+    assert list(config["models"]) == ["gpt-5-mini", "other-model"]
+
+
+def test_evaluation_config_rejects_missing_or_disabled_model():
+    config = {
+        "models": {
+            "gpt-5-mini": {"enabled": False},
+        }
+    }
+
+    with pytest.raises(ValueError, match="未启用"):
+        _config_for_model(config, "gpt-5-mini")
+    with pytest.raises(ValueError, match="不在本地"):
+        _config_for_model(config, "missing-model")
