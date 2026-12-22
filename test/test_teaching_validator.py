@@ -38,6 +38,7 @@ def test_minor_confirmed_error_triggers_revision():
         "verdict": "ERROR",
         "severity": "minor",
         "correction": "按题目要求使用正确单位。",
+        "evidence_quote": "计算结果的单位转换错误",
     }]
 
 
