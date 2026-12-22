@@ -65,7 +65,7 @@ The intended claims are:
 - Mutating a list parameter is visible to the caller.
 - Rebinding the local parameter does not replace the caller's variable binding.
 
-The executable fixture is `examples/learner_conditioned_python_fixtures_v1.py` in the repository. Reviewers should inspect it directly and, if possible, execute it under Python 3. Do not assume the prose summary proves the code runs.
+The executable fixture is `examples/learner_conditioned_python_fixtures_v1.py`. It uses explicit runtime checks rather than `assert`, so checks remain active under `python -O`. Reviewers should inspect it and, if possible, execute it both normally and with optimization enabled.
 
 ### 2.4 SQL JOIN semantics (SQLite 3)
 
@@ -96,7 +96,7 @@ Expected query results:
 |---|---:|---|
 | Ada | 101 | paid |
 
-The predicate rejects NULL-extended rows (it evaluates to UNKNOWN under SQL three-valued logic) and non-paid matches. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
+The predicate rejects NULL-extended rows because `NULL = 'paid'` evaluates to NULL/UNKNOWN, and it also rejects non-paid matches. Grace's pending order is filtered out, and Linus's NULL-extended row is filtered out. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
 
 **Q4 — same predicate in ON**
 
@@ -106,7 +106,7 @@ The predicate rejects NULL-extended rows (it evaluates to UNKNOWN under SQL thre
 | Grace | NULL | NULL |
 | Linus | NULL | NULL |
 
-The join only matches paid orders, while LEFT JOIN still preserves every left-side customer.
+The join only matches paid orders, while LEFT JOIN still preserves every left-side customer. Grace's pending order fails the paid-only ON predicate and is not emitted as a matching row; the LEFT JOIN then emits a NULL-extended Grace row. Linus is NULL-extended because he has no matching order.
 
 The executable SQL fixture is `examples/learner_conditioned_sqlite_fixtures_v1.sql`. Reviewers should inspect and, if possible, execute it using SQLite 3.
 
@@ -220,7 +220,8 @@ Do not provide only an overall score. Concrete evidence and actionable findings 
 
 ## 6. Files to inspect alongside this packet
 
-- `docs/learner-conditioned-reference-and-fixtures.md`\n- `docs/learner-conditioned-pilot-dataset-audit.md`
+- `docs/learner-conditioned-reference-and-fixtures.md`
+- `docs/learner-conditioned-pilot-dataset-audit.md`
 - `examples/learner_conditioned_python_fixtures_v1.py`
 - `examples/learner_conditioned_sqlite_fixtures_v1.sql`
 - `examples/learner_conditioned_pilot_v1.jsonl`
