@@ -3,7 +3,7 @@
 **Dataset:** examples/learner_conditioned_pilot_v1.jsonl  
 **Specification:** learner-conditioned benchmark v1  
 **Audit type:** AI-assisted structural, conceptual, and executable-fixture review  
-**Status:** Draft with item-level fixtures executed; not yet frozen for generation
+**Status:** Revised draft; prior fixture execution is recorded, but exact environment evidence is incomplete; not frozen for generation
 
 ## 1. Dataset structure
 
@@ -47,15 +47,15 @@ The reference artifact uses a 20-learner count table. Margins are consistent: 6 
 
 ### Python mutability and references
 
-The two profiles distinguish mutation vs. rebinding and mutation through function parameters. The executable fixture verifies aliasing, in-place append, rebinding, parameter mutation, and local parameter rebinding.
+The two profiles distinguish mutation vs. rebinding and mutation through function parameters. The revised executable fixture checks aliasing, in-place append, rebinding, parameter mutation, and local parameter rebinding using explicit exceptions rather than `assert`, so checks are not disabled by `python -O`. The fixture is intended to be run both normally and with optimization enabled.
 
 ### SQL JOIN semantics
 
-The two profiles distinguish basic LEFT JOIN row preservation from the interaction between outer joins and WHERE predicates. The executable fixture declares SQLite 3-compatible tables and data, then compares INNER JOIN, LEFT JOIN, a right-side predicate in WHERE, and the same predicate in ON. The result sets are consistent with the reference tables. The documentation explicitly avoids the incorrect generalization that every WHERE predicate converts a LEFT JOIN to an INNER JOIN.
+The two profiles distinguish basic LEFT JOIN row preservation from the interaction between outer joins and WHERE predicates. The shared question and learning objective have been expanded to explicitly include a right-table filter placed in ON versus WHERE, so the SQL-B criterion is no longer an unannounced task requirement. The executable fixture declares SQLite 3-compatible tables and data, then compares INNER JOIN, LEFT JOIN, a right-side predicate in WHERE, and the same predicate in ON. The result sets are consistent with the reference tables. The documentation explicitly avoids the incorrect generalization that every WHERE predicate converts a LEFT JOIN to an INNER JOIN.
 
 ## 4. Executable verification performed
 
-The following checks were run locally against the committed fixture logic:
+The previous audit recorded the following checks against the then-committed fixture logic. The original audit did not preserve the exact command, runtime version, stdout, or artifact hash, so these historical execution claims are not independently reproducible from this record alone:
 
 - **Python 3 assertions: PASS.** Alias mutation and rebinding assertions passed; function-parameter mutation and local-rebinding assertions passed.
 - **SQLite execution: PASS.** All four queries executed successfully in an in-memory SQLite database. Returned rows matched the reference artifact:
@@ -64,7 +64,7 @@ The following checks were run locally against the committed fixture logic:
   - Q3 WHERE status='paid': Ada/101/paid only.
   - Q4 predicate in ON: Ada/101/paid; Grace/NULL/NULL; Linus/NULL/NULL.
 
-The fixture files are [Python](../examples/learner_conditioned_python_fixtures_v1.py) and [SQLite SQL](../examples/learner_conditioned_sqlite_fixtures_v1.sql). Worked explanations and expected outputs are in [reference answers and fixtures](learner-conditioned-reference-and-fixtures.md).
+The revised fixture files are [Python](../examples/learner_conditioned_python_fixtures_v1.py) and [SQLite SQL](../examples/learner_conditioned_sqlite_fixtures_v1.sql). Worked explanations, expected outputs, and authoritative references are in [reference answers and fixtures](learner-conditioned-reference-and-fixtures.md).
 
 The softmax algebra and probability arithmetic were checked by direct derivation and count consistency, not by a separately committed automated test. These are arithmetic checks, not external expert review.
 
@@ -81,3 +81,18 @@ This is an AI-assisted first-pass review, not independent subject-matter expert 
 ## 6. Interpretation
 
 The dataset has passed initial structural checks and the committed Python/SQLite fixtures have executed successfully. It is therefore more technically specified than the initial draft, but it is **not yet a frozen or externally validated benchmark**. Synthetic profiles and AI-assisted review may contain systematic errors and bias. Do not describe these checks as human expert validation or as evidence of real learner outcomes.
+
+
+## 7. Authoritative references added in revision
+
+The reference artifact now lists exact source titles, sections, URLs, and access date for:
+- SciPy `softmax` documentation and the Blanchard–Higham–Higham numerical-analysis paper;
+- OpenStax *Introductory Statistics 2e*, Section 3.1;
+- Python Tutorial Section 9.1 and the Python Programming FAQ on argument passing;
+- SQLite SELECT documentation, including outer-join processing and WHERE filtering.
+
+See [reference answers and fixtures](learner-conditioned-reference-and-fixtures.md). These are documentation checks, not proof that every profile or evaluation criterion is valid.
+
+## 8. Reproducibility evidence still required
+
+The prior audit did not preserve exact interpreter/database versions, full commands, stdout transcripts, or hashes. Those omissions are acknowledged rather than backfilled from memory. The revised fixtures must be executed and their evidence recorded before freeze. In particular, Python checks must pass with and without `-O`; SQL results must be captured from the declared SQLite runtime.
