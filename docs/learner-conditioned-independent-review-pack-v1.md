@@ -228,4 +228,4 @@ Do not provide only an overall score. Concrete evidence and actionable findings 
 - `docs/learner-conditioned-evaluation-rubric.md`
 - `docs/learner-conditioned-benchmark-specification.md`
 
-If a file's contents differ from the summaries in this packet, report the discrepancy rather than silently choosing one. The reference artifact contains authoritative source titles, sections, and URLs; the audit explicitly identifies historical execution-evidence gaps that must be closed before freeze.
+If a file's contents differ from the summaries in this packet, report the discrepancy rather than silently choosing one. The reference artifact contains authoritative source titles, sections, and URLs; the audit distinguishes the historical execution record from the revision smoke test and lists the final frozen-commit checks still required.
