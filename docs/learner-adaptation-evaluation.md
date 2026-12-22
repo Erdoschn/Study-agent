@@ -61,7 +61,8 @@ Each JSONL output row contains:
 - case ID, condition, replicate, and order within the pair;
 - learner state before the question;
 - TaskAnalyzer summary and Teacher's derived strategy;
-- final answer, completion/error indicators, action trace, evidence count, and timing/validation metrics.
+- final answer, completion/error indicators, action trace, evidence count, and timing/validation metrics;
+- model name and reasoning effort for TaskAnalyzer, Teacher, and TeachingValidator, plus the model recorded for each Agent action.
 
 The output path should remain local and should not be committed if it contains private provider or evaluation information.
 
@@ -81,7 +82,7 @@ Use a 1–5 scale for each dimension:
 
 Factual correctness should be assessed independently of learner fit. An answer that is personalized but wrong should not receive a high overall rating.
 
-Record the reviewer, rubric version, model/provider, run date, and any disagreements. For a student-facing study, use appropriate participant consent and institutional review requirements before collecting learner data.
+Record the reviewer, rubric version, model/provider, run date, and any disagreements. For reproducibility, inspect all role-level model fields in the JSONL row: the Agent action model alone does not identify the Teacher or TeachingValidator model. For a student-facing study, use appropriate participant consent and institutional review requirements before collecting learner data.
 
 ## Interpretation and limitations
 
