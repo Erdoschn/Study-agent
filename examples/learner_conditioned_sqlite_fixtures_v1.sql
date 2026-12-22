@@ -21,7 +21,7 @@ SELECT c.customer_name, o.order_id, o.status
 FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id
 ORDER BY c.customer_id, o.order_id;
 
--- Q3 WHERE predicate rejects NULL-extended rows; result Ada/101/paid only.
+-- Q3 WHERE predicate rejects Ada's and Grace's pending matches and Linus's NULL-extended row; result Ada/101/paid only.
 SELECT c.customer_name, o.order_id, o.status
 FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id
 WHERE o.status = 'paid'
