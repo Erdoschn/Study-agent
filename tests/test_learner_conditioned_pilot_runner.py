@@ -139,7 +139,7 @@ def test_sqlite_reference_fixture_executes_and_matches_all_expected_rows():
     statements = []
     pending = ""
     for line in sql.splitlines():
-        pending += line + "\\n"
+        pending += line + "\n"
         if sqlite3.complete_statement(pending):
             if pending.strip():
                 statements.append(pending)
