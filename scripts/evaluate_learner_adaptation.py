@@ -224,7 +224,10 @@ def run_condition(
                     "teaching_validation_model",
                     "teaching_validation_effort",
                     "teaching_validation_major_errors",
+                    "teaching_validation_initial_confirmed_errors",
                     "teaching_validation_confirmed_errors",
+                    "teaching_revision_errors_remaining",
+                    "teaching_revision_verified",
                     "teaching_answer_verified",
                 )
                 if key in metrics
