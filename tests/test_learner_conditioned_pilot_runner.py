@@ -88,3 +88,22 @@ def test_rejects_paired_question_mismatch():
     items[1]["question"] = "Different question"
     with pytest.raises(ValueError, match="questions differ"):
         _build(items)
+
+
+def test_repository_pilot_dataset_builds_expected_request_count():
+    from pathlib import Path
+
+    from scripts.prepare_learner_conditioned_pilot import load_dataset
+
+    root = Path(__file__).resolve().parents[1]
+    items, _ = load_dataset(root / "examples" / "learner_conditioned_pilot_v1.jsonl")
+    rows = _build(items)
+    assert len(items) == 8
+    assert len(rows) == 48
+    for row in rows:
+        message_text = json.dumps(row["messages"], ensure_ascii=False)
+        assert "prerequisites" not in message_text
+        assert "correctness_criteria" not in message_text
+        assert "expected_teaching_behaviors" not in message_text
+        assert "must_not_assume" not in message_text
+        assert "source_notes" not in message_text
