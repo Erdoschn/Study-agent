@@ -22,21 +22,21 @@ Please review this material independently. Do not assume that the author’s cla
 
 ### 2.1 Softmax and numerical stability
 
-For logits (z=(z_1,\ldots,z_n)),
+For a finite, nonempty vector of finite real logits (z=(z_1,\\ldots,z_n)),
 
-\[
-\operatorname{softmax}(z_i)=\frac{e^{z_i}}{\sum_{j=1}^{n}e^{z_j}}.
-\]
+\\[
+\\operatorname{softmax}(z_i)=\\frac{e^{z_i}}{\\sum_{j=1}^{n}e^{z_j}}.
+\\]
 
-For any finite constant (c),
+For any finite real constant (c),
 
-\[
-\frac{e^{z_i-c}}{\sum_j e^{z_j-c}}
-=\frac{e^{z_i}e^{-c}}{e^{-c}\sum_j e^{z_j}}
-=\frac{e^{z_i}}{\sum_j e^{z_j}}.
-\]
+\\[
+\\frac{e^{z_i-c}}{\\sum_j e^{z_j-c}}
+=\\frac{e^{z_i}e^{-c}}{e^{-c}\\sum_j e^{z_j}}
+=\\frac{e^{z_i}}{\\sum_j e^{z_j}}.
+\\]
 
-Subtracting a common constant therefore preserves the exact mathematical probabilities. With (c=\max_j z_j), each shifted logit is at most zero and each exponential is at most one, reducing overflow risk. This does not eliminate every numerical issue: very small terms may underflow and summation remains finite-precision.
+Over the real numbers, subtracting a common constant preserves the exact mathematical probabilities. With (c=\\max_j z_j), each shifted logit is at most zero; at least one equals zero, so each exponential is at most one and the denominator is at least one. This reduces overflow risk but does not eliminate underflow or floating-point rounding. The algebraic transformation is exact; a computer implementation still uses finite-precision arithmetic.
 
 For logits (1000, 1001), shifting gives (-1, 0), with probabilities approximately (0.268941, 0.731059). Direct double-precision exponentiation of the original large logits overflows, whereas the shifted exponentials are finite.
 
