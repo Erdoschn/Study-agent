@@ -61,7 +61,7 @@ Each item must contain:
 - expected_teaching_behaviors — a checklist of behaviors appropriate for this profile;
 - must_not_assume — unsupported assumptions the response should avoid;
 - correctness_criteria — key facts, derivations, or outputs required for a correct answer;
-- source_notes — authoritative references or verification notes for technical claims.
+- source_notes — authoritative references with exact titles/sections/URLs and access dates, or explicit verification notes where a suitable source is unavailable.
 
 Use concise, observable profile statements. Avoid vague labels such as "beginner", "advanced", or "visual learner" unless supported by explicit evidence.
 
@@ -142,7 +142,7 @@ The response count is a generation count, not a count of independent learners or
 
 ## 5.1 Pilot dataset draft
 
-The initial eight-item pilot dataset is stored at [examples/learner_conditioned_pilot_v1.jsonl](../examples/learner_conditioned_pilot_v1.jsonl). Its first-pass structural and conceptual review is documented in [Pilot benchmark v1: dataset audit](learner-conditioned-pilot-dataset-audit.md). The dataset remains a draft. Item-level worked answers and executable fixtures are documented in [reference answers and fixtures](learner-conditioned-reference-and-fixtures.md); Python and SQLite fixtures have been executed, while authoritative source verification and profile-pair review remain outstanding.
+The initial eight-item pilot dataset is stored at [examples/learner_conditioned_pilot_v1.jsonl](../examples/learner_conditioned_pilot_v1.jsonl). Its first-pass structural and conceptual review is documented in [Pilot benchmark v1: dataset audit](learner-conditioned-pilot-dataset-audit.md). The dataset remains a draft. Item-level worked answers and executable fixtures are documented in [reference answers and fixtures](learner-conditioned-reference-and-fixtures.md). Authoritative references have now been added; exact runtime-versioned execution evidence and profile-pair review remain outstanding.
 
 ## 6. Controls and execution requirements
 
@@ -155,7 +155,7 @@ Within each profile-task tuple, keep constant across conditions:
 - question wording and expected learning objective;
 - code revision and benchmark version.
 
-Use a fresh isolated learner database for every run. Verify the initial state before sending the task and record the state actually visible to the teaching pipeline.
+Use a fresh isolated learner database for every run. Verify the initial state before sending the task and record the state actually visible to the teaching pipeline. The question and learning objective must explicitly state every task component that will be scored as required; profile-specific expected behaviors may specify adaptation emphasis but must not silently add a new task requirement.
 
 Randomize condition execution order and blind response labels using a recorded seed. Do not alter or selectively omit generated answers. Record failures and retries; distinguish infrastructure failures from completed responses. A retry must retain a link to the original failed attempt.
 
