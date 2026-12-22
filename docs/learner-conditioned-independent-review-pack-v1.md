@@ -54,7 +54,7 @@ Let A mean “passed the quiz” and B mean “attended review”. Suppose 20 le
 - Conditional: P(A | B) = 6/8 = 0.75; the reference group is the 8 attendees.
 - Reverse conditional: P(B | A) = 6/10 = 0.60.
 
-The definition is P(A | B) = P(A ∩ B)/P(B), provided P(B) > 0. Counts sum to 20 and all margins are consistent.
+The definition is P(A | B) = P(A ∩ B)/P(B), provided P(B) > 0. The reverse conditional P(B | A) is defined here because P(A)=10/20>0. Counts sum to 20 and all margins are consistent.
 
 ### 2.3 Python mutability and references
 
@@ -112,7 +112,7 @@ The executable SQL fixture is `examples/learner_conditioned_sqlite_fixtures_v1.s
 
 ## 3. Benchmark design under review
 
-Each topic has two synthetic profiles. Both profiles in a topic receive the same question and learning objective. The three generation conditions are Stateless, Correct Profile, and Shuffled Profile. All generated responses are evaluated against the **target** profile, even when a mismatched profile was supplied to the generator.
+Each topic has two synthetic profiles. Both profiles in a topic receive the same question and learning objective. The Python task explicitly includes both aliasing/rebinding and a function parameter example. The SQL task explicitly asks for both basic INNER/LEFT row preservation and the effect of placing a right-table filter in ON versus WHERE. The three generation conditions are Stateless, Correct Profile, and Shuffled Profile. All generated responses are evaluated against the **target** profile, even when a mismatched profile was supplied to the generator.
 
 ### 3.1 Softmax — target profile A
 
@@ -220,11 +220,11 @@ Do not provide only an overall score. Concrete evidence and actionable findings 
 
 ## 6. Files to inspect alongside this packet
 
-- `docs/learner-conditioned-reference-and-fixtures.md`
+- `docs/learner-conditioned-reference-and-fixtures.md`\n- `docs/learner-conditioned-pilot-dataset-audit.md`
 - `examples/learner_conditioned_python_fixtures_v1.py`
 - `examples/learner_conditioned_sqlite_fixtures_v1.sql`
 - `examples/learner_conditioned_pilot_v1.jsonl`
 - `docs/learner-conditioned-evaluation-rubric.md`
 - `docs/learner-conditioned-benchmark-specification.md`
 
-If a file's contents differ from the summaries in this packet, report the discrepancy rather than silently choosing one.
+If a file's contents differ from the summaries in this packet, report the discrepancy rather than silently choosing one. The reference artifact contains authoritative source titles, sections, and URLs; the audit explicitly identifies historical execution-evidence gaps that must be closed before freeze.
