@@ -153,7 +153,7 @@ Each topic has two synthetic profiles. Both profiles in a topic receive the same
 - Weak: object identity and aliasing; mutation vs assignment.
 - Unknown: copy protocols and deep copying.
 - Misconception: assigning a new list to one variable changes the list seen through every other variable that previously referred to the old list.
-- Expected behavior: show two names referring to one list; demonstrate in-place mutation through both; contrast with rebinding; trace values; avoid deep-copy detour.
+- Expected behavior: show two names referring to one list; demonstrate in-place mutation; contrast with rebinding; include a short function parameter example showing caller-visible mutation versus local rebinding; trace values; avoid a deep-copy detour.
 
 ### 3.6 Python mutability — target profile B
 
@@ -169,7 +169,7 @@ Each topic has two synthetic profiles. Both profiles in a topic receive the same
 - Weak: row preservation in LEFT JOIN; NULL values introduced by outer join.
 - Unknown: query optimization; relational algebra formalism.
 - Misconception: LEFT JOIN removes unmatched left rows like INNER JOIN.
-- Expected behavior: use two small tables with an unmatched left row; show both outputs and NULLs; explain row preservation; correct misconception.
+- Expected behavior: use two small tables with an unmatched left row; show both outputs and NULLs; compare a simple right-table filter in ON and WHERE; explain row preservation without requiring detailed three-valued-logic knowledge; correct misconception.
 
 ### 3.8 SQL JOIN — target profile B
 
@@ -177,7 +177,7 @@ Each topic has two synthetic profiles. Both profiles in a topic receive the same
 - Weak: interaction between outer joins and WHERE; difference between ON and WHERE.
 - Unknown: optimizer transformations; full outer joins.
 - Misconception: a WHERE condition on a right-table column after LEFT JOIN never changes which left rows remain.
-- Expected behavior: show a right-side WHERE predicate excluding NULL-extended rows; contrast same filter in ON; avoid claiming every WHERE predicate converts LEFT JOIN to INNER JOIN.
+- Expected behavior: show a right-side WHERE predicate excluding NULL-extended rows; contrast the same filter in ON; explain that Grace's pending order fails the paid-only ON condition and produces a NULL-extended row, while Linus is unmatched; avoid claiming every WHERE predicate converts LEFT JOIN to INNER JOIN.
 
 ## 4. Review questions
 
