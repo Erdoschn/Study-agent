@@ -20,7 +20,7 @@ For any finite constant \(c\),
 =\frac{e^{z_i}}{\sum_j e^{z_j}}.
 \]
 
-Subtracting a common constant therefore preserves the exact mathematical probabilities. With \(c=\max_j z_j\), each shifted logit is at most zero and each exponential is at most one, reducing overflow risk. This does not eliminate every numerical issue: very small terms may underflow and summation remains finite-precision.
+Over the real numbers, subtracting a common constant preserves the exact mathematical probabilities. This identity assumes a finite, nonempty vector of finite real logits. With \(c=\max_j z_j\), each shifted logit is at most zero and each exponential is at most one. At least one shifted logit equals zero, so at least one exponential equals one and the denominator is at least one. This reduces overflow risk. It does not eliminate every numerical issue: very small terms may underflow, and floating-point exponentiation and summation can introduce rounding. Thus the algebraic transformation is exact over the reals; a computer implementation is still subject to finite-precision arithmetic.
 
 For logits (1000, 1001), shifting gives (-1, 0), with probabilities approximately (0.268941, 0.731059). Direct double-precision exponentiation of the original large logits overflows, whereas the shifted exponentials are finite.
 
@@ -38,7 +38,7 @@ Let A mean “passed the quiz” and B mean “attended review”. Suppose 20 le
 - Conditional: P(A | B) = 6/8 = 0.75; the reference group is the 8 attendees.
 - Reverse conditional: P(B | A) = 6/10 = 0.60.
 
-The definition is P(A | B) = P(A ∩ B)/P(B), provided P(B) > 0. Counts sum to 20 and all margins are consistent.
+The definition is P(A | B) = P(A ∩ B)/P(B), provided P(B) > 0. The reverse conditional P(B | A) = 0.60 is defined here because P(A)=10/20>0. Counts sum to 20 and all margins are consistent.
 
 ## 3. Python mutability and references
 
@@ -79,7 +79,7 @@ All left-side customers remain; unmatched right-side columns are NULL.
 |---|---:|---|
 | Ada | 101 | paid |
 
-The predicate rejects NULL-extended rows (it evaluates to UNKNOWN under SQL three-valued logic) and non-paid matches. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
+The predicate rejects NULL-extended rows because `NULL = 'paid'` evaluates to NULL/UNKNOWN, and it also rejects non-paid matches. Grace's pending order is filtered out, and Linus's NULL-extended row is filtered out. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
 
 ### Q4 — same predicate in ON
 | customer_name | order_id | status |
@@ -88,10 +88,24 @@ The predicate rejects NULL-extended rows (it evaluates to UNKNOWN under SQL thre
 | Grace | NULL | NULL |
 | Linus | NULL | NULL |
 
-The join only matches paid orders, while LEFT JOIN still preserves every left-side customer.
+The join only matches paid orders, while LEFT JOIN still preserves every left-side customer. Ada has a paid match. Grace's pending order fails the ON condition, so it is not emitted as a matching row; because Grace has no row satisfying the paid-only join condition, LEFT JOIN emits one NULL-extended Grace row. Linus has no order at all, so he also receives a NULL-extended row.
 
 ## 5. Verification boundaries
 
-The Python fixture uses assertions. The SQL fixture declares SQLite-compatible schema, data, and four queries; expected outputs are listed above. Record actual execution results in the dataset audit before freeze.
+The Python fixture uses explicit checks that remain active under `python -O`. The SQL fixture declares SQLite-compatible schema, data, and four queries; expected outputs are listed above. Record exact runtime versions and execution evidence in the dataset audit before freeze.
 
 These fixtures do not establish that synthetic learner profiles are realistic, that prompts reliably elicit the intended misconceptions, or that AI evaluators are reliable. Those require separate checks. Do not freeze the benchmark until fixture execution and profile-pair review are recorded.
+
+
+## 6. Authoritative references
+
+The following sources were checked for the claims used in this reference artifact (accessed 2026-12-22):
+
+1. **Softmax:** SciPy documentation, `scipy.special.softmax`, formula and implementation note that shifting is used to avoid overflow: https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.softmax.html
+2. **Numerical analysis:** P. Blanchard, D. J. Higham, and N. J. Higham (2021), “Accurately computing the log-sum-exp and softmax functions,” *IMA Journal of Numerical Analysis*, 41(4), DOI: https://doi.org/10.1093/imanum/draa038
+3. **Conditional probability:** OpenStax, *Introductory Statistics 2e*, Section 3.1, “Terminology,” including the definition and the condition P(B)>0: https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology
+4. **Python object references and aliasing:** Python Tutorial, Section 9.1, “A Word About Names and Objects”: https://docs.python.org/3/tutorial/classes.html#id2
+5. **Python argument semantics:** Python Programming FAQ, “How do I write a function with output parameters (call by reference)?”: https://docs.python.org/3/faq/programming.html#how-do-i-write-a-function-with-output-parameters-call-by-reference
+6. **SQLite joins and filtering:** SQLite SELECT documentation, join processing and WHERE-clause filtering: https://www.sqlite.org/lang_select.html
+
+These references support the stated definitions and language/dialect behavior. They do not independently validate the synthetic learner profiles or the benchmark's measurement validity.
