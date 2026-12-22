@@ -84,9 +84,10 @@ class TeachingValidator:
                         "evidence_quote": evidence_quote,
                     })
         confirmed_errors = [item for item in claims if item["verdict"] == "ERROR"]
+        uncertain_claims = [item for item in claims if item["verdict"] == "UNCERTAIN"]
         if confirmed_errors:
             status = "REVISE"
-        elif unanchored_errors or status == "REVISE":
+        elif unanchored_errors or uncertain_claims or status == "REVISE":
             status = "UNCERTAIN"
         return {"status": status, "claims": claims, "summary": str(data.get("summary", "")).strip()[:1000]}
 
