@@ -155,7 +155,7 @@ Within each profile-task tuple, keep constant across conditions:
 - question wording and expected learning objective;
 - code revision and benchmark version.
 
-Use a fresh isolated learner database for every run. Verify the initial state before sending the task and record the state actually visible to the teaching pipeline. The question and learning objective must explicitly state every task component that will be scored as required; profile-specific expected behaviors may specify adaptation emphasis but must not silently add a new task requirement.
+Use a fresh isolated learner database for every run. Verify the initial state before sending the task and record the state actually visible to the teaching pipeline. The question and learning objective must explicitly state every task component that will be scored as required; profile-specific expected behaviors may specify adaptation emphasis but must not silently add a new task requirement. The dataset `prerequisites` field is audit metadata and MUST NOT be passed to the generation model: the paired profiles have different prerequisite annotations, and exposing them would leak target-profile information into Stateless and Shuffled conditions. Generation inputs are limited to the common question/objective plus only the learner-state payload specified by the experimental condition.
 
 Randomize condition execution order and blind response labels using a recorded seed. Do not alter or selectively omit generated answers. Record failures and retries; distinguish infrastructure failures from completed responses. A retry must retain a link to the original failed attempt.
 
