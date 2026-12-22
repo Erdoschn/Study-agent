@@ -107,3 +107,51 @@ def test_repository_pilot_dataset_builds_expected_request_count():
         assert "expected_teaching_behaviors" not in message_text
         assert "must_not_assume" not in message_text
         assert "source_notes" not in message_text
+
+
+def test_python_reference_fixture_runs_normally_and_optimized():
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    fixture = root / "examples" / "learner_conditioned_python_fixtures_v1.py"
+    for flags in ([], ["-O"]):
+        completed = subprocess.run(
+            [sys.executable, *flags, str(fixture)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert "PASS: alias mutation and rebinding." in completed.stdout
+        assert "PASS: function-parameter mutation and local rebinding." in completed.stdout
+
+
+def test_sqlite_reference_fixture_executes_and_matches_all_expected_rows():
+    import sqlite3
+
+    root = Path(__file__).resolve().parents[1]
+    fixture = root / "examples" / "learner_conditioned_sqlite_fixtures_v1.sql"
+    sql = fixture.read_text(encoding="utf-8")
+    statements = []
+    pending = ""
+    for line in sql.splitlines():
+        pending += line + "\\n"
+        if sqlite3.complete_statement(pending):
+            if pending.strip():
+                statements.append(pending)
+            pending = ""
+    assert not pending.strip(), "SQL fixture ends with an incomplete statement"
+
+    results = []
+    with sqlite3.connect(":memory:") as connection:
+        for statement in statements:
+            cursor = connection.execute(statement)
+            if cursor.description is not None:
+                results.append(cursor.fetchall())
+
+    assert results == [
+        [("Ada", 101, "paid"), ("Ada", 102, "pending"), ("Grace", 103, "pending")],
+        [("Ada", 101, "paid"), ("Ada", 102, "pending"), ("Grace", 103, "pending"), ("Linus", None, None)],
+        [("Ada", 101, "paid")],
+        [("Ada", 101, "paid"), ("Grace", None, None), ("Linus", None, None)],
+    ]
