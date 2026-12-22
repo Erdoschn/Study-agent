@@ -93,3 +93,8 @@ Record the reviewer, rubric version, model/provider, run date, and any disagreem
 - The experiment uses a small, hand-authored case set and is intended for debugging and portfolio transparency, not statistical claims.
 
 Treat findings as exploratory observations and report negative or inconclusive results as well as positive ones.
+
+
+## Latest review results
+
+The three-rater blind review and post-review condition comparison are documented in [Learner adaptation: blind review results](learner-adaptation-blind-review-results.md). The review found that learner state changes the teaching strategy, but did not show a corresponding perceived-quality gain; the next steps are a TeachingValidator consistency audit and targeted learner-model ablations.
