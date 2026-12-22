@@ -9,7 +9,7 @@
 For logits \(z=(z_1,\ldots,z_n)\),
 
 \[
-\operatorname{softmax}(z_i)=\frac{e^{z_i}}{\sum_{j=1}^{n}e^{z_j}}.
+\operatorname{softmax}(z)_i=\frac{e^{z_i}}{\sum_{j=1}^{n}e^{z_j}}.
 \]
 
 For any finite constant \(c\),
@@ -20,7 +20,7 @@ For any finite constant \(c\),
 =\frac{e^{z_i}}{\sum_j e^{z_j}}.
 \]
 
-Over the real numbers, subtracting a common constant preserves the exact mathematical probabilities. This identity assumes a finite, nonempty vector of finite real logits. With \(c=\max_j z_j\), each shifted logit is at most zero and each exponential is at most one. At least one shifted logit equals zero, so at least one exponential equals one and the denominator is at least one. This reduces overflow risk. It does not eliminate every numerical issue: very small terms may underflow, and floating-point exponentiation and summation can introduce rounding. Thus the algebraic transformation is exact over the reals; a computer implementation is still subject to finite-precision arithmetic.
+Over the real numbers, subtracting a common constant preserves the exact mathematical probabilities. This identity assumes a finite, nonempty vector of finite real logits. With \(c=\max_j z_j\), each shifted logit is at most zero and each exponential is at most one. At least one shifted logit equals zero, so at least one exponential equals one and the denominator is at least one. This means the shifted exponentials cannot overflow for finite inputs, since each lies in (0, 1]. It does not eliminate every numerical issue: very small terms may underflow, and floating-point exponentiation and summation can introduce rounding. For example, a standard double-precision softmax calculation on logits (0, -1000) can return (1, 0): the second mathematical probability is positive, but its computed exponential underflows to zero. Thus the algebraic transformation is exact over the reals; a computer implementation is still subject to finite-precision arithmetic.
 
 For logits (1000, 1001), shifting gives (-1, 0), with probabilities approximately (0.268941, 0.731059). Direct double-precision exponentiation of the original large logits overflows, whereas the shifted exponentials are finite.
 
@@ -38,7 +38,7 @@ Let A mean “passed the quiz” and B mean “attended review”. Suppose 20 le
 - Conditional: P(A | B) = 6/8 = 0.75; the reference group is the 8 attendees.
 - Reverse conditional: P(B | A) = 6/10 = 0.60.
 
-The definition is P(A | B) = P(A ∩ B)/P(B), provided P(B) > 0. The reverse conditional P(B | A) = 0.60 is defined here because P(A)=10/20>0. Counts sum to 20 and all margins are consistent.
+The definition is P(A | B) = P(A ∩ B)/P(B), provided P(B) > 0. The reverse conditional P(B | A) = 0.60 is defined here because P(A)=10/20>0. In general P(A | B) and P(B | A) can be equal in some cases (for example, when P(A)=P(B)>0); they are not necessarily different. Counts sum to 20 and all margins are consistent.
 
 ## 3. Python mutability and references
 
