@@ -24,10 +24,10 @@ The example dataset is examples/learner_adaptation_cases.example.jsonl. Each lin
 ~~~json
 {
   "id": "attention-weak-softmax",
-  "question": "Explain why multi-head attention uses multiple heads.",
+  "question": "Explain softmax and why subtracting the maximum logit before exponentiation improves numerical stability.",
   "learner_evidence": [
     {
-      "concept": "matrix multiplication",
+      "concept": "linear algebra",
       "correct": true,
       "difficulty": "postgraduate_plus",
       "confidence": 0.95,
