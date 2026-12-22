@@ -96,7 +96,7 @@ Expected query results:
 |---|---:|---|
 | Ada | 101 | paid |
 
-The predicate rejects NULL-extended rows because `NULL = 'paid'` evaluates to NULL/UNKNOWN, and it also rejects non-paid matches. Grace's pending order is filtered out, and Linus's NULL-extended row is filtered out. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
+The predicate rejects Ada's and Grace's pending matched rows because `pending = 'paid'` is false, and rejects Linus's NULL-extended row because `NULL = 'paid'` evaluates to NULL/UNKNOWN. Grace is removed because her matched pending row fails the filter; Linus is removed because his unmatched row was NULL-extended. This particular predicate removes unmatched left rows; it is not true of every WHERE predicate.
 
 **Q4 — same predicate in ON**
 
@@ -112,7 +112,7 @@ The executable SQL fixture is `examples/learner_conditioned_sqlite_fixtures_v1.s
 
 ## 3. Benchmark design under review
 
-Each topic has two synthetic profiles. Both profiles in a topic receive the same question and learning objective. The Python task explicitly includes both aliasing/rebinding and a function parameter example. The SQL task explicitly asks for both basic INNER/LEFT row preservation and the effect of placing a right-table filter in ON versus WHERE. The three generation conditions are Stateless, Correct Profile, and Shuffled Profile. All generated responses are evaluated against the **target** profile, even when a mismatched profile was supplied to the generator.
+Each topic has two synthetic profiles. Both profiles in a topic receive the same question and learning objective. The Python task explicitly includes both aliasing/rebinding and a function parameter example. The SQL task explicitly includes the customer/order fixture rows in the shared question and asks for both basic INNER/LEFT row preservation and the effect of placing a right-table filter in ON versus WHERE. The three generation conditions are Stateless, Correct Profile, and Shuffled Profile. All generated responses are evaluated against the **target** profile, even when a mismatched profile was supplied to the generator.
 
 ### 3.1 Softmax — target profile A
 
@@ -128,8 +128,8 @@ Each topic has two synthetic profiles. Both profiles in a topic receive the same
 - Known: softmax maps finite logits to nonnegative values summing to one; denominator normalizes exponentials.
 - Weak: floating-point overflow/underflow; why large positive logits can overflow.
 - Unknown: log-sum-exp.
-- Misconception: subtracting the maximum is an approximation that slightly changes probabilities.
-- Expected behavior: avoid lengthy reintroduction; focus on finite precision; distinguish exact mathematical invariance from numerical implementation; clarify it is not an approximation.
+- Misconception: after max-shifting, every exponential and probability must remain strictly positive in floating-point computation; underflow to zero cannot occur.
+- Expected behavior: avoid lengthy reintroduction; focus on finite precision; distinguish exact mathematical invariance from numerical implementation; explain that shifted exponentials cannot overflow for finite logits but very negative values can underflow to zero.
 
 ### 3.3 Conditional probability — target profile A
 
