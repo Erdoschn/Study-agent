@@ -159,6 +159,25 @@ Use a fresh isolated learner database for every run. Verify the initial state be
 
 Randomize condition execution order and blind response labels using a recorded seed. Do not alter or selectively omit generated answers. Record failures and retries; distinguish infrastructure failures from completed responses. A retry must retain a link to the original failed attempt.
 
+### Offline generation request builder
+
+The repository provides `scripts/prepare_learner_conditioned_pilot.py` as a deterministic, offline request builder. It does **not** call a model API or claim that a response was generated. It prepares the exact message payloads for manual or separately controlled model execution and writes a sidecar manifest.
+
+Example:
+
+```powershell
+python scripts/prepare_learner_conditioned_pilot.py examples/learner_conditioned_pilot_v1.jsonl --provider YOUR_PROVIDER --model EXACT_MODEL_ID --temperature 0.2 --top-p 1.0 --max-output-tokens 1800 --reasoning-effort medium --repeats 2 --seed 20261222 --output data/benchmarks/learner-conditioned-pilot-v1-requests.jsonl
+```
+
+The builder validates that each topic has exactly two profiles with identical question wording and learning objective. It creates Stateless, Correct Profile, and Shuffled Profile requests for each target profile and replicate, using a recorded deterministic condition order. With the current eight-item dataset and two repeats, it must produce 48 request records.
+
+Only the common learning objective and question are included in every request. The learner-state payload is included only for Correct Profile and Shuffled Profile. The builder deliberately does not serialize `prerequisites`, `expected_teaching_behaviors`, `must_not_assume`, `correctness_criteria`, or `source_notes` into generator messages. Target profile IDs, supplied profile IDs, condition labels, run order, model parameters, prompt hash, and repository commit are metadata outside the messages.
+
+The output JSONL contains the exact messages intended for the model and a SHA-256 hash of each canonicalized message payload. The adjacent `.manifest.json` records the dataset hash, runner/prompt versions, model configuration, randomization seed, request count, and output hash. Never send the full request record to a model; send only its `messages` field. Keep the request file and condition mapping private until evaluation blinding is complete.
+
+This first-stage builder does not execute API calls, record provider response IDs, or handle retries. Actual model execution must be a separately logged stage that records the provider's effective model/parameters, timestamp, raw response, status, and any retry linkage. Do not treat request preparation as generation evidence.
+
+
 Record at minimum:
 
 - benchmark version, item/profile IDs, condition, replicate, and randomized order;
