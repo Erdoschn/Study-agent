@@ -134,6 +134,17 @@ The required --model argument pins TaskAnalyzer, Agent actions, Teacher, and Tea
 
 This runner is an **output-comparison harness**, not an automatic pedagogical-quality judge. Review the paired outputs with the rubric in [Learner adaptation evaluation](docs/learner-adaptation-evaluation.md). Synthetic profile evidence is test input, not real student data. A small model-output comparison cannot establish causal improvements in learning.
 
+### Prepare the learner-conditioned pilot requests
+
+The separate v1 pilot uses three conditions (Stateless, Correct Profile, Shuffled Profile) and the eight-item dataset in `examples/learner_conditioned_pilot_v1.jsonl`. Prepare its 48 auditable request records without making API calls:
+
+```powershell
+python scripts/prepare_learner_conditioned_pilot.py examples/learner_conditioned_pilot_v1.jsonl --provider YOUR_PROVIDER --model EXACT_MODEL_ID --temperature 0.2 --top-p 1.0 --max-output-tokens 1800 --reasoning-effort medium --repeats 2 --seed 20261222 --output data/benchmarks/learner-conditioned-pilot-v1-requests.jsonl
+```
+
+This offline builder records exact message payloads, prompt hashes, profile/condition metadata, declared model parameters, and a sidecar manifest. It does not execute model requests. See [the benchmark specification](docs/learner-conditioned-benchmark-specification.md#offline-generation-request-builder) for the payload boundary and execution limitations.
+
+
 ### Offline module demonstrations
 
 ~~~powershell
