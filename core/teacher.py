@@ -294,6 +294,8 @@ class Teacher:
                         True,
                     )
 
+                state.metrics["teaching_model"] = model.name
+                state.metrics["teaching_effort"] = choice.effort
                 state.metrics["teaching_validation_enabled"] = bool(self.validate_teaching)
                 if self.teaching_validator is None:
                     state.metrics["teaching_validation_status"] = "DISABLED"
