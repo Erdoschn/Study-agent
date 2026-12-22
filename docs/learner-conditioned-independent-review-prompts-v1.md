@@ -6,7 +6,7 @@ Use these prompts in **separate, fresh conversations** with each reviewer (e.g. 
 
 1. Open a new chat with the reviewer.
 2. Attach or paste `docs/learner-conditioned-independent-review-pack-v1.md`.
-3. Also attach the six companion files listed at the end of the pack, especially the raw JSONL and executable fixtures. The pack is a readable summary; the repository files are the source artifacts.
+3. Also attach all seven companion files listed at the end of the pack, especially the raw JSONL, executable fixtures, and dataset audit. The pack is a readable summary; the repository files are the source artifacts.
 4. Paste **Prompt A** for the technical review.
 5. In a separate fresh chat, repeat with **Prompt B** for the benchmark/profile review.
 6. Save the full raw outputs unchanged. Record product name, exact model identifier if disclosed, date, and whether browsing/code execution was actually used.
