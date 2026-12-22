@@ -156,3 +156,19 @@ def test_unanchored_error_cannot_leave_validator_status_as_pass():
 
     assert result["status"] == "UNCERTAIN"
     assert result["claims"][0]["verdict"] == "UNCERTAIN"
+
+
+
+def test_uncertain_claim_prevents_pass_status():
+    result = TeachingValidator._normalize_result({
+        "status": "PASS",
+        "claims": [{
+            "claim": "A claim that cannot be checked.",
+            "verdict": "UNCERTAIN",
+            "severity": "minor",
+            "correction": "",
+            "evidence_quote": "",
+        }],
+    }, candidate_answer="A claim that cannot be checked.")
+
+    assert result["status"] == "UNCERTAIN"
