@@ -6,6 +6,7 @@ score pedagogical quality and does not establish learning gains with students.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import sys
@@ -133,11 +134,28 @@ def _task_analysis_summary(analysis: Any) -> dict[str, Any] | None:
     }
 
 
+def _config_for_model(config: dict[str, Any], model_name: str) -> dict[str, Any]:
+    """Return an isolated config containing exactly one explicitly selected model."""
+    pinned = copy.deepcopy(config)
+    models = pinned.get("models")
+    if not isinstance(models, dict) or model_name not in models:
+        available = sorted(models) if isinstance(models, dict) else []
+        raise ValueError(
+            f"固定模型 {model_name!r} 不在本地 models 配置中；可用配置项：{available}"
+        )
+    model = models[model_name]
+    if not isinstance(model, dict) or not model.get("enabled", False):
+        raise ValueError(f"固定模型未启用或配置无效：{model_name}")
+    pinned["models"] = {model_name: model}
+    return pinned
+
+
 def run_condition(
     config: dict[str, Any],
     case: dict[str, Any],
     condition: str,
     *,
+    model_name: str,
     allow_paid: bool,
 ) -> dict[str, Any]:
     if condition not in CONDITIONS:
@@ -146,7 +164,7 @@ def run_condition(
     with TemporaryDirectory(prefix="study-agent-learner-eval-") as workspace:
         graph_path = Path(workspace) / "learner.sqlite3"
         agent = build_agent(
-            config,
+            _config_for_model(config, model_name),
             allow_paid=allow_paid,
             knowledge_graph_path=graph_path,
         )
@@ -172,6 +190,7 @@ def run_condition(
         return {
             "case_id": case["id"],
             "condition": condition,
+            "fixed_model": model_name,
             "question": case["question"],
             "learner_state_before": learner_before,
             "task_analysis": _task_analysis_summary(analysis),
@@ -218,6 +237,7 @@ def run_evaluation(
     dataset: str | Path,
     output: str | Path,
     *,
+    model_name: str,
     repeats: int = 1,
     allow_paid: bool = False,
 ) -> int:
@@ -237,7 +257,11 @@ def run_evaluation(
             for case_index, case in enumerate(cases):
                 order = CONDITIONS if (case_index + repeat) % 2 == 0 else tuple(reversed(CONDITIONS))
                 for condition in order:
-                    row = run_condition(config, case, condition, allow_paid=allow_paid)
+                    row = run_condition(
+                        config, case, condition,
+                        model_name=model_name,
+                        allow_paid=allow_paid,
+                    )
                     row["replicate"] = repeat
                     row["order_in_pair"] = 1 if condition == order[0] else 2
                     stream.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -260,6 +284,11 @@ def main() -> int:
     )
     parser.add_argument("dataset", help="JSONL cases with question and learner_evidence fields.")
     parser.add_argument("--output", required=True, help="Output JSONL path.")
+    parser.add_argument(
+        "--model",
+        required=True,
+        help="Exact model key from config/providers.json; every role is restricted to this model.",
+    )
     parser.add_argument("--repeats", type=int, default=1, help="Runs per case and condition (default: 1).")
     parser.add_argument(
         "--allow-paid",
@@ -270,6 +299,7 @@ def main() -> int:
     run_evaluation(
         args.dataset,
         args.output,
+        model_name=args.model,
         repeats=args.repeats,
         allow_paid=args.allow_paid,
     )
