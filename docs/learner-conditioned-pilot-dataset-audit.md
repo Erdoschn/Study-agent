@@ -149,3 +149,21 @@ Two independent AI reviews of the pre-revision packet returned DO NOT FREEZE / P
 
 
 **Generation-harness inspection:** The current branch tree contains the benchmark specification, dataset, fixtures, and review documents, but no dedicated learner-conditioned benchmark runner or generation-packet builder. Therefore the `prerequisites` exclusion is currently a written protocol requirement, not a verified runtime guarantee. Before generation, either identify and audit the external/manual prompt assembly procedure or add a minimal reproducible runner that logs the exact payload per condition. Do not claim that profile leakage has been technically ruled out.
+
+
+## 11. Offline generation request builder
+
+Added `scripts/prepare_learner_conditioned_pilot.py` and tests in `tests/test_learner_conditioned_pilot_runner.py`.
+
+The builder is intentionally offline: it prepares request records and does not call a provider. For each target item, it constructs three conditions:
+- `stateless`: no learner profile in the messages;
+- `correct_profile`: the target item's learner profile;
+- `shuffled_profile`: the paired profile from the same topic.
+
+It keeps target/supplied profile IDs and condition labels in request metadata, not in model messages. The model messages contain only a fixed system prompt, the common learning objective, the common question, and (for the two profile conditions) the four learner-profile fields: known, weak, unknown, and misconceptions. Dataset-only metadata and evaluator annotations are not included.
+
+The request record includes provider/model identifiers, declared generation parameters, replicate, deterministic randomized condition order and seed, runner/prompt versions, repository commit when discoverable, and a SHA-256 hash of the canonical message payload. A sidecar manifest records the dataset and output hashes and the request count.
+
+**Test scope:** unit tests cover the 48-request count, all three conditions, profile assignment, deterministic ordering and hashes, paired-task validation, and exclusion of evaluator-only metadata from messages. A repository-dataset integration test checks the actual eight-item pilot dataset. These tests validate request construction only; they do not validate provider execution or generated answer quality.
+
+**Execution boundary:** no model API calls have been made by this builder. No pilot responses have been generated. Provider execution, response capture, retry linkage, and final runtime parameter verification remain separate work and must be completed before any benchmark analysis.
