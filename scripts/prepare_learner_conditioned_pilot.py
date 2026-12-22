@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 RUNNER_VERSION = "1.0.0"
+PROMPT_VERSION = "learner-conditioned-generation-prompt-v1"
 CONDITIONS = ("stateless", "correct_profile", "shuffled_profile")
 SYSTEM_PROMPT = (
     "You are an expert tutor. Answer the learner's question accurately and "
@@ -136,6 +137,7 @@ def build_requests(
                     "request_id": request_id,
                     "benchmark_version": benchmark_version,
                     "runner_version": RUNNER_VERSION,
+                    "prompt_version": PROMPT_VERSION,
                     "item_id": item["item_id"],
                     "topic_id": item["topic_id"],
                     "target_profile_id": item["profile_id"],
@@ -196,6 +198,7 @@ def main() -> int:
     manifest = {
         "benchmark_version": args.benchmark_version,
         "runner_version": RUNNER_VERSION,
+        "prompt_version": PROMPT_VERSION,
         "dataset_path": str(args.dataset),
         "dataset_sha256": dataset_hash,
         "repository_commit": commit,
