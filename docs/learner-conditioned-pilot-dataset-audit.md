@@ -131,3 +131,18 @@ The four SELECT statements were then executed individually to capture their resu
 - Q4: Ada/101/paid; Grace/NULL/NULL; Linus/NULL/NULL.
 
 **Limitations of this record:** the temporary fixture copies were created from the exact file contents fetched from the target branch during this revision, but the commands were not run from a checkout of the eventual frozen commit. This is a revision smoke test, not the final freeze verification. No claim is made that these checks validate the synthetic profiles or evaluator reliability.
+
+
+## 10. Independent review revision record (DeepSeek + Claude)
+
+Two independent AI reviews of the pre-revision packet returned DO NOT FREEZE / PASS WITH REVISIONS. Their findings and author adjudication are recorded in [review adjudication](learner-conditioned-review-adjudication-v1.md). The following changes were subsequently committed:
+
+- Softmax profile B now targets finite-precision underflow rather than repeating profile A's shift-invariance misconception. Its expected behaviors and correctness criteria explicitly address underflow; profile A requires the algebraic invariance proof, with a numerical example optional.
+- The SQL question now includes the actual customer/order fixture rows for both profiles, so references to Ada, Grace, and Linus are grounded in the task shown to the generator.
+- Python criteria now distinguish mutation of the passed object before parameter rebinding and simple name rebinding from other assignment forms.
+- SQL wording now distinguishes matched rows filtered by WHERE from NULL-extended rows, and describes LEFT JOIN row preservation as at least once before WHERE filtering.
+- The rubric example now uses the dataset profile ID and explicit pairwise preference enum values.
+- The benchmark specification excludes the dataset `prerequisites` metadata from generation prompts. The actual generation payload still requires inspection before freeze.
+- Softmax reference notes now state that finite max-shifted exponentials cannot overflow, but very negative terms can underflow; the probability reference clarifies that reversed conditional probabilities can sometimes be equal.
+
+**Important:** Sections 2–4 above describe the earlier draft's first-pass review and should not be mistaken for final verification of these post-review edits. The historical smoke tests in Section 9 predate the latest review-driven changes. The exact current branch head is `3069d40669a771253009e8f202bf14fae384c818`. No final Python/SQLite execution, final hash capture, or generation-payload audit has yet been performed against that commit. The benchmark remains **not frozen**; do not generate the 48 pilot responses yet.
