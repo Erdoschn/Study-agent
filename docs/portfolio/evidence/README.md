@@ -1,11 +1,9 @@
 # Evidence Screenshots
 
-Upload the reviewed, privacy-redacted portfolio screenshots here.
+Reviewed screenshot evidence for the Study Agent internship portfolio.
 
-Use the filenames and evidence IDs listed in [the portfolio evidence index](../README.md), for example:
+The numbered files are linked and described in the [portfolio evidence index](../README.md). IDs E03 and E05 have lettered sub-items because the two screenshots in each group show different, complementary evidence.
 
-- `E01_research_design_correction.png`
-- `E05_harness_tool_boundaries.png`
-- `E06_agent_execution_loop.png`
+All screenshots are preserved as supplied. Do not replace them with mockups or reconstructed conversations. If a screenshot is updated, review its content and update the index accordingly.
 
-Only upload screenshots that are appropriate for the repository's visibility. Do not upload API keys, credentials, private messages, or unrelated personal information.
+Do not add API keys, credentials, private messages, or unrelated personal information.
