@@ -142,7 +142,9 @@ The separate v1 pilot uses three conditions (Stateless, Correct Profile, Shuffle
 python scripts/prepare_learner_conditioned_pilot.py examples/learner_conditioned_pilot_v1.jsonl --provider YOUR_PROVIDER --model EXACT_MODEL_ID --temperature 0.2 --top-p 1.0 --max-output-tokens 1800 --reasoning-effort medium --repeats 2 --seed 20261222 --output data/benchmarks/learner-conditioned-pilot-v1-requests.jsonl
 ```
 
-This offline builder records exact message payloads, prompt hashes, profile/condition metadata, declared model parameters, and a sidecar manifest. It does not execute model requests. See [the benchmark specification](docs/learner-conditioned-benchmark-specification.md#offline-generation-request-builder) for the payload boundary and execution limitations.
+This is a **profile-conditioned generation experiment**, not an end-to-end Study Agent evaluation. The builder sends direct prompts to a standalone model; it does not invoke TaskAnalyzer, AgentReasoner, Teacher, KnowledgeGraph, learner-state persistence, or the agent tool loop. It can test whether explicit or mismatched profile context changes model responses and how well AI evaluators judge their fit to the target profile. It cannot establish that the Study Agent runtime uses learner state correctly or improves learning outcomes.
+
+The offline builder records exact message payloads, prompt hashes, profile/condition metadata, declared model parameters, and a sidecar manifest. It does not execute model requests. See [the benchmark specification](docs/learner-conditioned-benchmark-specification.md#offline-generation-request-builder) for the payload boundary and execution limitations.
 
 
 ### Offline module demonstrations
