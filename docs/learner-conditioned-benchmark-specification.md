@@ -7,19 +7,19 @@
 
 ## 1. Purpose
 
-This benchmark evaluates whether Study Agent uses learner-state information to produce teaching responses that are better matched to a learner's current knowledge and learning objective.
+This benchmark evaluates whether a **standalone language model**, given an explicit learner profile in its prompt, produces a teaching response better matched to the target learner's stated knowledge and learning objective. The v1 request builder constructs direct system/user messages; it does not invoke the Study Agent runtime.
 
 The benchmark separates three claims:
 
-1. **State utilization:** does the system consume the supplied learner profile and change its analysis or teaching behavior?
-2. **Teaching adaptation:** is the response more suitable for the learner described by the profile?
-3. **Learning outcomes:** does the learner actually learn more, retain more, or transfer knowledge better?
+1. **Profile-conditioned generation:** does supplying a learner profile change the generated response in profile-relevant ways?
+2. **Perceived learner fit:** is the response judged more suitable for the target learner described by the profile?
+3. **Learning outcomes:** does a real learner actually learn more, retain more, or transfer knowledge better?
 
-Version 1 evaluates the first two claims only. It does not measure real student learning outcomes.
+Version 1 addresses only the first two claims, and only for the tested prompts, profiles, tasks, and model. It does not measure real student learning outcomes or evaluate the Study Agent end-to-end pipeline.
 
 ## 2. Research questions and hypotheses
 
-- **RQ1 — State utilization:** Does the learner-aware condition use the supplied profile in its task analysis and teaching strategy?
+- **RQ1 — Profile-conditioned generation:** Does supplying a learner profile change the generated response in ways relevant to the target profile?
 - **RQ2 — Profile correctness:** Does a response generated with the correct learner profile receive better learner-fit evaluations than a stateless response?
 - **RQ3 — Profile specificity:** Does a response generated with the correct profile receive better learner-fit evaluations than one generated with a plausible but mismatched profile?
 - **RQ4 — Mismatch risk:** Does a mismatched profile cause inappropriate assumptions, omissions, or explanations?
@@ -45,7 +45,7 @@ Each benchmark profile-task pair is evaluated under three conditions:
 
 For condition C, choose another profile from the same topic rather than arbitrary unrelated data. With two profiles, swap the profiles; with three profiles, use a pre-defined cyclic permutation. The evaluator always judges all three responses against the **target** profile, not the profile supplied to condition C.
 
-The benchmark must document which profile was supplied in each run and which target profile is used for evaluation.
+The benchmark must document which profile was supplied in each run and which target profile is used for evaluation. In this v1 pilot, the supplied profile is prompt context for a standalone model; it is not persisted learner state.
 
 ## 4. Unit of analysis and benchmark item schema
 
@@ -155,7 +155,9 @@ Within each profile-task tuple, keep constant across conditions:
 - question wording and expected learning objective;
 - code revision and benchmark version.
 
-Use a fresh isolated learner database for every run. Verify the initial state before sending the task and record the state actually visible to the teaching pipeline. The question and learning objective must explicitly state every task component that will be scored as required; profile-specific expected behaviors may specify adaptation emphasis but must not silently add a new task requirement. The dataset `prerequisites` field is audit metadata and MUST NOT be passed to the generation model: the paired profiles have different prerequisite annotations, and exposing them would leak target-profile information into Stateless and Shuffled conditions. Generation inputs are limited to the common question/objective plus only the learner-state payload specified by the experimental condition.
+For this v1 prompt-level pilot, there is no learner database or Study Agent teaching pipeline invocation. The request builder supplies only the common question/objective and, in the two profile conditions, the specified learner-state payload. The question and learning objective must explicitly state every task component that will be scored as required; profile-specific expected behaviors may specify adaptation emphasis but must not silently add a new task requirement. The dataset `prerequisites` field is audit metadata and MUST NOT be passed to the generation model: the paired profiles have different prerequisite annotations, and exposing them would leak target-profile information into Stateless and Shuffled conditions.
+
+The fresh-database, initial-state verification, task-analysis, strategy-selection, and tool-trace requirements below apply to a **future end-to-end Study Agent evaluation**, not to this offline request-builder pilot.
 
 Randomize condition execution order and blind response labels using a recorded seed. Do not alter or selectively omit generated answers. Record failures and retries; distinguish infrastructure failures from completed responses. A retry must retain a link to the original failed attempt.
 
@@ -184,7 +186,7 @@ Record at minimum:
 - target profile ID and supplied profile ID;
 - repository commit SHA and runner version;
 - provider, exact model key, model parameters, and timestamp;
-- initial learner state, task analysis, selected teaching strategy, final answer;
+- for this prompt-level pilot: exact request payload, supplied/target profile IDs, final answer, and generation metadata; for a future end-to-end run: initial learner state, task analysis, selected teaching strategy, and tool/action trace;
 - tool/action trace, completion status, errors, and validation results.
 
 Do not include API keys, credentials, or private user records in benchmark artifacts.
@@ -267,8 +269,8 @@ AI-generated labels and scores are fallible. Multiple AI evaluators do not const
 - AI-assisted annotation and evaluation may contain systematic model bias, rubric interpretation bias, and correlated errors.
 - A model's preference for a response style is not proof that real learners prefer or benefit from it.
 - This benchmark does not measure retention, transfer, engagement, time-on-task, or actual learning gains.
-- Findings apply to the tested tasks, profiles, models, prompts, and implementation revision only.
-- Results are exploratory evidence about system behavior and AI-perceived instructional suitability, not conclusive evidence of educational effectiveness.
+- Findings apply to the tested tasks, profiles, models, and prompts only; they do not establish that the Study Agent runtime correctly consumes learner state.
+- Results are exploratory evidence about profile-conditioned model output and AI-perceived instructional suitability, not evidence about end-to-end Study Agent behavior or conclusive evidence of educational effectiveness.
 
 A future real-learner study would require a separate protocol, appropriate consent, privacy safeguards, and any applicable institutional review.
 
