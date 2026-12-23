@@ -224,6 +224,7 @@ A concise, application-oriented summary of the project's implementation, evaluat
 - [Epistemic accuracy roadmap](docs/epistemic-accuracy-roadmap.md)
 - [Security review and self-evolution roadmap](docs/security-review-self-evolution-roadmap.md)
 - [Token usage observability](docs/token-usage-observability.md)
+- [AI assistance and evaluation disclosure](docs/ai-assistance-disclosure.md)
 - [Learner adaptation evaluation protocol](docs/learner-adaptation-evaluation.md)
 - [Learner adaptation blind review results](docs/learner-adaptation-blind-review-results.md)
 - [Learner-conditioned benchmark specification](docs/learner-conditioned-benchmark-specification.md)
