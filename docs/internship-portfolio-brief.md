@@ -50,6 +50,10 @@ It does **not** establish:
 
 The evaluators were GPT-6, DeepSeek's web product (underlying model identity not independently exposed in the record), and Claude Sonnet 5.5 Medium. Their ratings are AI-assisted exploratory assessments and may contain correlated biases.
 
+### Next research question (not yet tested)
+
+A plausible follow-up is whether structured learner modeling provides greater benefit to smaller-capability models than to stronger models that already perform learner adaptation well in-context. This is a hypothesis only. The current 12-output evaluation pins one model (`gpt-5-mini`) and cannot establish a model-size interaction or a small-model advantage. A future controlled cross-model study would need matched tasks, learner evidence, runtime conditions, and evaluation criteria, while accounting for latency and cost.
+
 ## Reproducibility and current repository status
 
 - Main project repository: [Erdoschn/Study-agent](https://github.com/Erdoschn/Study-agent)
@@ -72,13 +76,13 @@ The separate 48-request learner-conditioned pilot is still a design-stage, stand
 
 ## Demo plan — content-driven, no fixed duration
 
-The detailed [demo runbook](demo-runbook.md) contains the recording sequence, reproducible command, evidence to inspect, and claim boundaries.
+The detailed [UI-first demo runbook](demo-runbook.md) contains the recording sequence, evidence to inspect, and claim boundaries.
 
 The demo should be as long as needed to make the implementation and evidence understandable. Do not add filler to reach a target duration, and do not cut a necessary explanation merely to stay under an arbitrary limit. Prioritize a coherent, reproducible walkthrough over showing every feature.
 
 ### 1. Establish the problem and the project claim
 
-**Show:** the running application or a concise project overview, followed by the central architecture.
+**Show:** the running browser UI first, followed by the central architecture.
 
 **Explain:** a generic chatbot can produce an explanation, but that alone does not demonstrate learner-aware teaching. Study Agent attempts to make learner evidence an explicit input to task analysis and teaching decisions, while keeping those decisions inspectable.
 
@@ -86,7 +90,7 @@ The demo should be as long as needed to make the implementation and evidence und
 
 ### 2. Walk through the actual runtime
 
-**Show:** one representative learning task being submitted and processed. Follow the real execution path where possible: TaskAnalyzer, the Reason → Act → Observe loop, tool actions, evidence records, Teacher, and TeachingValidator.
+**Show:** one representative learning task in the browser UI. Distinguish the visible conversational adaptation from the seeded learner-state runtime evidence shown in the evaluation artifacts.
 
 **Explain:** what each component contributes and how the agent decides whether it needs to search, calculate, verify, assess, answer, or stop. Use actual runtime traces or logs to support the explanation; do not imply that a component ran if it was not part of the demonstrated execution.
 
@@ -94,7 +98,7 @@ The demo should be as long as needed to make the implementation and evidence und
 
 ### 3. Demonstrate the learner model and adaptation
 
-**Show:** a seeded synthetic assessment record and the corresponding learner-state representation. Then show the same or equivalent task under Stateless and Learner-aware conditions, if the current interface or reproducible evaluation artifacts allow this comparison.
+**Show:** a seeded synthetic assessment record and the corresponding learner-state representation from the repository artifacts. Do not imply that the current UI visibly exposes persistent learner-state records unless that is separately verified.
 
 **Explain:** which learner evidence is available, how it affects task analysis or teaching strategy, and what changed between conditions. Distinguish observed assessment evidence from inferred or uncertain learner state.
 
