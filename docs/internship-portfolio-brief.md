@@ -72,6 +72,8 @@ The separate 48-request learner-conditioned pilot is still a design-stage, stand
 
 ## Demo plan — content-driven, no fixed duration
 
+The detailed [demo runbook](demo-runbook.md) contains the recording sequence, reproducible command, evidence to inspect, and claim boundaries.
+
 The demo should be as long as needed to make the implementation and evidence understandable. Do not add filler to reach a target duration, and do not cut a necessary explanation merely to stay under an arbitrary limit. Prioritize a coherent, reproducible walkthrough over showing every feature.
 
 ### 1. Establish the problem and the project claim
