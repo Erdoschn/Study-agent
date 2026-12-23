@@ -212,6 +212,10 @@ The following limits are important when interpreting the project:
 
 These are active engineering and research questions, not capabilities to claim as solved.
 
+## Internship application brief
+
+A concise, application-oriented summary of the project's implementation, evaluation evidence, limitations, CV-ready bullets, and a 90-second demo outline is available in the [Internship portfolio brief](docs/internship-portfolio-brief.md).
+
 ## Selected technical documentation
 
 - [Architecture overview](docs/architecture/README.md)
