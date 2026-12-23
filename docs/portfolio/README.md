@@ -9,13 +9,13 @@ Place reviewed, privacy-redacted screenshots in [evidence/](evidence/).
 | ID | Suggested filename | What it supports | Status |
 |---|---|---|---|
 | E01 | `E01_research_design_correction.png` | Identification and correction of the learner-evaluation design flaw | Pending upload |
-| E02 | `E02_goal_maintenance.png` | Human-in-the-loop goal maintenance and direction correction | Pending upload |
+| E02 | `E02-goal-maintenance.png` | Human-in-the-loop goal maintenance and direction correction | Uploaded (reviewed; supporting evidence) |
 | E03 | `E03_project_fact_verification.png` | Verification of project claims against implementation and documentation | Pending upload |
 | E04 | `E04_prompt_engineering.png` | Role-based prompt configuration and responsibilities | Pending upload |
 | E05 | `E05_harness_tool_boundaries.png` | Tool allow-list, deny-list, and registration-time permission checks | Pending upload |
 | E06 | `E06_agent_execution_loop.png` | Agent decision–action–observation loop and cancellation handling | Pending upload |
 | E07 | `E07_github_evaluation_correction.png` | Repository-level documentation changes recording the invalidated evaluation | Pending upload |
-| E08 | `E08_study_agent_demo.png` | Running prototype and user-facing interaction | Optional / pending |
+| E08 | `E08-study-agent-demo.png` | Running prototype and user-facing interaction | Uploaded (reviewed) |
 
 ## Evidence standards
 
