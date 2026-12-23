@@ -57,7 +57,7 @@ The evaluators were GPT-6, DeepSeek's web product (underlying model identity not
 - Runtime evaluation report: [Learner adaptation blind review results](learner-adaptation-blind-review-results.md)
 - Evaluation runner: `scripts/evaluate_learner_adaptation.py`
 - Evaluation protocol: [Learner adaptation evaluation](learner-adaptation-evaluation.md)
-- CI for the latest documentation/scope commit `cc463e0`: [Workflow #1347](https://github.com/Erdoschn/Study-agent/actions/runs/51239925379) — security checks and pytest on Python 3.11 and 3.13 all passed.
+- CI for code revision `cc463e0`: [Workflow #1347](https://github.com/Erdoschn/Study-agent/actions/runs/51239925379) — security checks and pytest on Python 3.11 and 3.13 all passed. This run does not cover subsequent portfolio-documentation commits.
 
 The separate 48-request learner-conditioned pilot is still a design-stage, standalone profile-conditioned generation experiment. It has not been generated and is not evidence about the Study Agent runtime. It is optional follow-up work, not a prerequisite for presenting the current project honestly.
 
@@ -70,13 +70,62 @@ The separate 48-request learner-conditioned pilot is still a design-stage, stand
 - Found that learner-state evidence changed teaching strategy, while the initial review did not show a quality gain (4.17 vs. 4.28/5); identified cognitive load and validator-metric consistency as follow-up engineering/evaluation targets.
 - Added automated regression coverage and CI across Python 3.11/3.13; documented synthetic-data, AI-evaluation, and real-learning-outcome limitations.
 
-## 90-second demo outline
+## Demo plan — content-driven, no fixed duration
 
-1. **Show the architecture (15s):** point out TaskAnalyzer, AgentToolLoop/Reasoner, KnowledgeGraph, Teacher, and TeachingValidator.
-2. **Show learner evidence (20s):** display a synthetic assessment record and the resulting learner-state summary. Explain that ordinary conversation does not automatically certify mastery.
-3. **Run or show a paired case (30s):** compare Stateless and Learner-aware runs for the same question. Show the recorded state and the different teaching strategies; do not claim that the learner-aware answer is better.
-4. **Show evaluation evidence (15s):** show the 12-response comparison and the 4.17 vs. 4.28 result, emphasizing the honest negative/inconclusive finding.
-5. **Close with limitations (10s):** synthetic cases, AI evaluators, no real-student learning-outcome evidence; identify cognitive-load management as the next target.
+The demo should be as long as needed to make the implementation and evidence understandable. Do not add filler to reach a target duration, and do not cut a necessary explanation merely to stay under an arbitrary limit. Prioritize a coherent, reproducible walkthrough over showing every feature.
+
+### 1. Establish the problem and the project claim
+
+**Show:** the running application or a concise project overview, followed by the central architecture.
+
+**Explain:** a generic chatbot can produce an explanation, but that alone does not demonstrate learner-aware teaching. Study Agent attempts to make learner evidence an explicit input to task analysis and teaching decisions, while keeping those decisions inspectable.
+
+**Make clear:** this is an independent research prototype, not a deployed or educationally validated product.
+
+### 2. Walk through the actual runtime
+
+**Show:** one representative learning task being submitted and processed. Follow the real execution path where possible: TaskAnalyzer, the Reason → Act → Observe loop, tool actions, evidence records, Teacher, and TeachingValidator.
+
+**Explain:** what each component contributes and how the agent decides whether it needs to search, calculate, verify, assess, answer, or stop. Use actual runtime traces or logs to support the explanation; do not imply that a component ran if it was not part of the demonstrated execution.
+
+**Evidence to capture:** the input, selected actions, relevant tool outputs, final teaching response, and validation result.
+
+### 3. Demonstrate the learner model and adaptation
+
+**Show:** a seeded synthetic assessment record and the corresponding learner-state representation. Then show the same or equivalent task under Stateless and Learner-aware conditions, if the current interface or reproducible evaluation artifacts allow this comparison.
+
+**Explain:** which learner evidence is available, how it affects task analysis or teaching strategy, and what changed between conditions. Distinguish observed assessment evidence from inferred or uncertain learner state.
+
+**Do not claim:** that the learner-aware answer is better, that the system has accurately diagnosed a real student's ability, or that a conversational statement alone proves mastery.
+
+### 4. Connect the demo to the evaluation
+
+**Show:** the evaluation report and, if useful, a small number of raw records demonstrating the paired conditions and preserved execution traces.
+
+**Explain the protocol:** two synthetic cases, two conditions, three repeats per case and condition, twelve runtime-generated responses, with `gpt-5-mini` pinned for the relevant runtime model roles. Three AI evaluators reviewed blinded answers across four dimensions.
+
+**Report the result accurately:** Learner-aware 4.17/5 versus Stateless 4.28/5, a difference of −0.11. This exploratory review did not show a quality advantage. The runtime records did show changes in task context and teaching strategy. Cognitive-load management was the clearest weakness (mean 3.61/5).
+
+**Explain the interpretation:** the result is not a learning-outcome study and the AI ratings are not equivalent to independent human expert or student judgments. The value of this first evaluation is that it tests a concrete runtime claim and exposes a specific weakness, not that it proves personalization works.
+
+### 5. Show engineering discipline and close with limitations
+
+**Show selectively:** the SQLite-backed learner-state persistence, relevant automated tests or CI results, and the metadata-only token usage logging design. Avoid spending time on implementation details that do not help explain the project.
+
+**Explain:** how the system makes intermediate state inspectable, how regressions are checked, and what information the usage logger does and does not retain.
+
+**State the boundaries:** the evaluation uses synthetic cases; there are no real-student learning, retention, or transfer results; AI evaluators may share biases; and the current evidence is too small to support broad generalization.
+
+**Close with the next research/engineering step:** improve cognitive-load management and audit TeachingValidator metric consistency before making stronger educational claims.
+
+### Recording checklist
+
+- Use a clean, working project state and remove unrelated windows or notifications.
+- Prefer one end-to-end task over a collection of disconnected feature clips.
+- Keep the screen readable; zoom in on traces, learner-state records, and evaluation tables when needed.
+- Use synthetic learner data only. Do not expose API keys, private user data, or local secrets.
+- If a live run is unreliable, use genuine captured runtime records and label them as recorded evidence; do not present a mockup as a live run.
+- Make sure the spoken claims match what is visibly demonstrated and what the evaluation report actually supports.
 
 ## Suggested interview explanation
 
