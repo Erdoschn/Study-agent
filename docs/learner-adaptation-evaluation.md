@@ -1,4 +1,11 @@
-# Learner adaptation: exploratory evaluation
+> [!CAUTION]
+> **HISTORICAL PROTOCOL — SUPERSEDED FOR LEARNER-EXPERIENCE EVALUATION**
+>
+> The earlier 12-output Stateless vs. Learner-aware review used evaluators who were not shown the target learner profiles. It therefore could not validly measure learner fit. Its scores and condition comparisons are withdrawn; see [the invalidated historical report](learner-adaptation-blind-review-results.md). Do not reuse the earlier rubric or treat its results as evidence.
+>
+> The current proposed direction is the [learner-conditioned benchmark specification](learner-conditioned-benchmark-specification.md): evaluators see the target learner profile and learning objective, while generation-condition labels remain hidden. This is a design-stage protocol and has not yet produced evaluation results.
+
+# Learner adaptation: evaluation protocol and design history
 
 ## Research question
 
