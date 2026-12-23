@@ -1,4 +1,17 @@
-# Learner adaptation: blind review results
+> [!CAUTION]
+> **INVALIDATED — DO NOT USE AS EVALUATION EVIDENCE**
+>
+> This historical report is retained for auditability only. Its learner-experience ratings and all condition-level comparisons are withdrawn and must not be cited, summarized as findings, or used in the portfolio.
+>
+> **Reason for invalidation:** the AI evaluators were given anonymized answers and condition-blinding information, but were not given the target learner profile (prior knowledge, mastered concepts, weaknesses, misconceptions, and learning needs). They therefore lacked the information required to judge whether an answer was appropriate for the intended learner. Hiding the experimental condition does not solve this construct-validity problem. The ratings measured generic impressions of answer presentation, not learner–response fit.
+>
+> The previously reported means, dimension scores, evaluator-agreement figures, and interpretations are preserved below solely as a record of what was produced. They are **not valid evidence** for comparing learner-aware and stateless teaching. Do not quote any of those numbers in a CV, README, demo, interview, or application document.
+>
+> The runtime traces may be re-examined separately as engineering artifacts, but they do not rescue the invalid learner-experience evaluation. A future learner-conditioned evaluation must show evaluators the target learner profile while keeping the generation condition hidden.
+>
+> **Status:** superseded by the learner-conditioned design in [the benchmark specification](learner-conditioned-benchmark-specification.md). That design is still a proposal/pilot specification, not completed evaluation evidence.
+
+# ARCHIVED — INVALIDATED: learner adaptation blind review results
 
 **Evaluation date:** 2026-12-22  
 **Repository branch:** `portfolio/study-agent-readme-evaluation`  
