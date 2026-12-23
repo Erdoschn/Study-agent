@@ -6,22 +6,22 @@ This is a UI-first recording guide for the current portfolio revision. The recor
 
 Present one honest story:
 
-**learner interaction → adaptive teaching behavior → inspectable runtime architecture → controlled evaluation → limitations**
+**learner interaction → inspectable Agent runtime → explicit learner evidence → engineering controls → evaluation-design reflection**
 
-The browser UI is the product-facing entry point. The UI interaction demonstrates that the agent can respond to a learner's stated understanding and change its next instructional move within the conversation. The controlled runtime evaluation and repository artifacts support the separate claim that explicit, seeded learner-state evidence can affect runtime task context and teaching strategy.
-
-Do not conflate these two forms of evidence. A conversational response that changes after a learner says "I know this" is not, by itself, proof that the persistent SQLite learner model was read or updated. In the observed UI session, the status line displayed `steps=1, evidence=0, claims=0`; do not describe that particular turn as a successful persistent-evidence demonstration.
+The browser UI is the product-facing entry point. A live interaction can demonstrate how the agent responds to what a learner says during the conversation. It does not, by itself, prove that persistent SQLite learner-state evidence was read or updated.
 
 ## Before recording
 
-1. Start the API from the repository root and open `http://127.0.0.1:8001/`.
-2. Confirm that the UI shows the API as online and that the intended model is selected. The current observed setup used `gpt-5-mini`; do not expose provider credentials or configuration files.
+1. Start the local API and open the browser UI at the configured local address.
+2. Confirm that the UI shows the API as online and that the intended model is selected. Do not expose provider credentials or configuration files.
 3. Start a clean conversation. Close unrelated tabs/windows and hide personal notifications.
-4. Keep these repository pages ready in separate tabs:
+4. Keep these repository pages ready:
    - `README.md`;
-   - `examples/learner_adaptation_cases.example.jsonl`;
-   - `docs/learner-adaptation-blind-review-results.md`;
-   - `docs/internship-portfolio-brief.md`.
+   - `config/prompts.json`;
+   - `core/tool_loop.py`;
+   - `core/knowledge_graph.py`;
+   - `docs/learner-conditioned-benchmark-specification.md`;
+   - `docs/learner-adaptation-blind-review-results.md`.
 
 ## Recording sequence
 
@@ -37,84 +37,70 @@ Identify it as a research prototype, not a validated educational product.
 
 ### Part 2 — Demonstrate an actual learner interaction
 
-Use the Softmax conversation already tested, or repeat it in a clean conversation if the session is available and stable.
+Use a real learning task that has already been tested, or repeat it in a clean conversation if the service is stable.
 
-1. Ask for help understanding why subtracting the maximum logit improves Softmax numerical stability. Ask the agent to diagnose understanding through questions rather than immediately giving a complete explanation.
-2. When it asks diagnostic questions, respond truthfully. If you already know the basics, say so; do not pretend to have a misconception.
-3. Ask it to raise the difficulty and test the underlying reasoning.
-4. Show the subsequent response and explain the observed change: in the recorded interaction, the agent moved from four introductory diagnostic questions to two more advanced prompts about the Softmax shift-invariance proof and overflow/underflow.
+1. Ask the agent to help with a specific concept.
+2. Respond truthfully to its diagnostic questions.
+3. If appropriate, ask it to adjust the depth or difficulty.
+4. Show the subsequent response and describe only the change visible in this run.
 
 Narration boundary:
 
-> This is evidence of in-conversation instructional adaptation to the learner's stated response. It does not, on its own, establish that persistent learner-state evidence was retrieved or updated.
+> This demonstrates in-conversation adaptation to learner feedback. It does not, on its own, establish that persistent learner-state evidence was retrieved or updated.
 
-Do not claim that the system diagnosed mastery correctly from a validated assessment. Do not stage incorrect answers or fabricate system output. If the live response differs from the observed interaction, describe only what actually appears on screen.
+Do not claim that the system diagnosed mastery correctly from a validated assessment. Do not stage incorrect answers or fabricate system output. If the live response differs from a previous run, describe only what actually appears on screen.
 
-### Part 3 — Explain the architecture and explicit learner evidence
+### Part 3 — Explain the Agent runtime and Harness Engineering
 
-Open the README architecture overview, then open `examples/learner_adaptation_cases.example.jsonl`.
+Open the relevant source files and explain:
 
-Use the `softmax-weak` synthetic fixture. Explain that it contains explicit assessment evidence, including:
-- linear algebra: correct, high-confidence, repeated evidence;
-- softmax: incorrect, lower-confidence, repeated evidence.
+- TaskAnalyzer produces structured task context;
+- AgentToolLoop manages the multi-step Reason → Act → Observe cycle;
+- AgentReasoner proposes the next action;
+- ToolExecutor enforces the allowed tool boundary and executes the action;
+- execution state, observations, and limits are maintained by the runtime.
 
-Clarify that the records are synthetic fixtures, not real-student data. The fixture provides controlled input to the evaluation; it does not prove that the system can infer mastery accurately from arbitrary conversation.
-
-Briefly identify the implemented path:
-- TaskAnalyzer and the Reason → Act → Observe agent loop;
-- structured evidence tracking;
-- SQLite-backed learner model;
-- Teacher strategy selection;
-- TeachingValidator review.
+Show the allow-list and at least one concrete safety boundary, such as the restricted AST calculator or the explicit assessment-request check.
 
 Only describe components as having executed in the demonstrated interaction if the visible trace or corresponding saved runtime record supports that statement.
 
-### Part 4 — Present the actual evaluation
+### Part 4 — Show Prompt Engineering and learner-state persistence
 
-Open `docs/learner-adaptation-blind-review-results.md` and show the design and results.
+Open `config/prompts.json` and show the role-specific prompt organization. Explain how task analysis, reasoning, teaching, and validation have separate responsibilities and structured output expectations.
 
-The runtime-level paired comparison comprised:
-- two synthetic learning cases;
-- Stateless and Learner-aware conditions;
-- three repeats per case and condition;
-- 12 generated responses total;
-- `gpt-5-mini` pinned across the relevant runtime model roles.
+Then show a synthetic learner assessment fixture and the corresponding KnowledgeGraph representation. Clarify:
 
-Three AI evaluators independently rated blinded answers on clarity, structure, understanding support, and cognitive-load management.
+- the fixture is synthetic, not real-student data;
+- SQLite persists the KnowledgeGraph and assessment-related records;
+- not every runtime learner-state structure is persisted in SQLite;
+- rule-based learner stages are estimates, not psychometrically validated mastery scores.
 
-Report the result exactly:
-- Learner-aware: **4.17/5**;
-- Stateless: **4.28/5**;
-- descriptive difference: **−0.11**.
+### Part 5 — Show engineering quality
 
-Interpretation:
-- execution records showed that explicit learner evidence changed task context and selected teaching strategy in the tested cases;
-- the initial blinded AI review did not show a corresponding perceived-quality advantage;
-- cognitive-load management was the weakest shared dimension (mean 3.61/5).
+Show selected automated tests, the GitHub Actions workflow, and the token-usage logging design.
 
-These are exploratory AI ratings, not human-student ratings, expert-panel judgments, correctness scores, or learning-outcome measures. Do not call the difference statistically significant or claim that Stateless is generally better.
+Do not expose API keys, `config/providers.json`, private logs, personal data, or unrelated browser tabs. Do not claim CI passed for a commit unless you have checked the workflow run for that exact commit.
 
-### Part 5 — Engineering credibility and close
+### Part 6 — Explain the evaluation-design correction
 
-Show selected implementation and engineering evidence in the repository:
-- the agent architecture and key modules;
-- SQLite learner-state persistence;
-- automated tests and the CI workflow link recorded in the portfolio brief;
-- metadata-only token usage logging disclosure.
+Do not present the old 12-output scores or condition comparison as results.
 
-Keep this section selective. Do not expose API keys, `config/providers.json`, private logs, personal data, or unrelated browser tabs.
+If discussing the evaluation history, open `docs/learner-adaptation-blind-review-results.md` and show its invalidation notice first.
 
-Close with:
+Explain:
 
-> The current evidence supports a narrow claim: Study Agent can use explicit, seeded learner-state evidence to change runtime task context and teaching strategy in the tested synthetic cases. The first blinded AI review did not show a corresponding answer-quality gain. The live UI also demonstrates in-conversation adjustment to learner feedback, but that should not be confused with proof of persistent learner-model adaptation. The next research question is when this additional structure is useful, and whether its benefit varies across models with different capabilities; that comparison has not yet been tested.
+> The first AI review was not a valid test of learner fit because the evaluators were not given the target learner profiles. They could rate general answer presentation, but they could not determine whether an answer was appropriate for the intended learner. I withdrew the scores and conclusions rather than using them as evidence.
+
+Then show the learner-conditioned benchmark specification. Explain that it is a proposed follow-up design in which evaluators see the target learner profile but remain blind to the generation condition. The benchmark is not frozen and no pilot responses have been generated.
 
 ## Recording checklist
 
 - [ ] Use the real running UI; do not use mockups or fabricated outputs.
 - [ ] Use synthetic learner fixtures only when showing explicit learner evidence.
 - [ ] Distinguish conversational adaptation from persistent learner-model evidence.
-- [ ] Keep the 12-output experiment separate from any live UI interaction.
-- [ ] Keep the negative/inconclusive quality result visible.
+- [ ] Distinguish SQLite KnowledgeGraph persistence from other runtime learner-state structures.
+- [ ] Do not present the invalidated 12-output scores or comparisons as evidence.
+- [ ] Label the learner-conditioned benchmark as design-stage, not completed.
 - [ ] State that no real-student learning, retention, or transfer outcomes have been measured.
 - [ ] Keep API keys, provider configuration, private logs, and personal information off-screen.
 - [ ] Ensure every spoken claim matches the visible UI, repository, runtime records, and evaluation report.
@@ -123,13 +109,13 @@ Close with:
 
 Supported:
 - the UI can run a real Study Agent conversation through the local API;
-- the observed conversation changed the next instructional prompt after the learner stated prior knowledge;
-- the controlled runtime evaluation showed that seeded learner evidence changed task context and teaching strategy in the tested cases;
-- the 12-output exploratory review did not show a learner-aware answer-quality advantage.
+- the observed interaction can demonstrate in-conversation adjustment to learner feedback;
+- the repository implements a multi-step Agent runtime, Harness-controlled tools, role-specific prompts, and a SQLite-backed KnowledgeGraph;
+- the project includes automated tests and CI workflows.
 
 Not established:
-- persistent learner-model updates from the observed UI exchange;
+- persistent learner-model updates from any particular UI exchange unless the trace proves it;
 - accurate diagnosis of real learner mastery;
 - superior educational quality or improved learning outcomes;
-- generalization beyond the two synthetic benchmark cases;
-- that smaller models benefit more than larger models. This is a future research hypothesis, not a current result.
+- generalization beyond the implemented and tested synthetic fixtures;
+- any result from the proposed learner-conditioned benchmark.
