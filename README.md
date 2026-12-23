@@ -119,35 +119,15 @@ The project requires Python 3.11 or 3.13 for the CI-tested configurations.
 
 ## Demonstration and evaluation
 
-See the [portfolio demo runbook](docs/demo-runbook.md) for an evidence-led recording sequence, a bounded live paired-run command, and explicit claim/privacy checks.
+See the [portfolio demo runbook](docs/demo-runbook.md) for a UI-first recording sequence and explicit claim/privacy checks.
 
-### Run a paired learner-state comparison
+### Evaluation status
 
-The repository includes a small exploratory runner comparing two conditions on the same questions:
+**The earlier 12-output Stateless vs. Learner-aware learner-experience review has been invalidated.** Its AI evaluators were not shown the target learner profiles, so they lacked the information needed to judge whether each response fit the intended learner. The previously reported scores and condition comparisons are withdrawn and must not be used as evidence. The historical report is retained only for auditability and begins with a prominent invalidation notice: [archived invalidated report](docs/learner-adaptation-blind-review-results.md).
 
-- **stateless:** an empty learner graph;
-- **learner-aware:** a separate graph seeded with explicit synthetic assessment evidence from the case file.
+The proposed follow-up is a learner-conditioned benchmark with three generation conditions (Stateless, Correct Profile, Shuffled Profile). Evaluators receive the target learner profile and learning objective while remaining blind to the generation condition. The benchmark specification, rubric, synthetic dataset, and offline request builder are design artifacts only. **The benchmark is not frozen, no pilot responses have been generated, and no evaluation result is available.** See the [benchmark specification](docs/learner-conditioned-benchmark-specification.md) and [dataset audit](docs/learner-conditioned-pilot-dataset-audit.md).
 
-~~~powershell
-python scripts/evaluate_learner_adaptation.py examples/learner_adaptation_cases.example.jsonl --model gpt-5-mini --output data/benchmarks/learner-adaptation-results.jsonl
-~~~
-
-The required --model argument pins TaskAnalyzer, Agent actions, Teacher, and TeachingValidator to one exact local model entry. The runner records role-level model names and reasoning effort alongside learner state, Teacher strategy, answer, actions, timing, and execution metrics. Use --repeats 3 or more for exploratory repeated runs. Use --allow-paid only when paid-model use is intentional.
-
-This runner is an **output-comparison harness**, not an automatic pedagogical-quality judge. Review the paired outputs with the rubric in [Learner adaptation evaluation](docs/learner-adaptation-evaluation.md). Synthetic profile evidence is test input, not real student data. A small model-output comparison cannot establish causal improvements in learning.
-
-### Prepare the learner-conditioned pilot requests
-
-The separate v1 pilot uses three conditions (Stateless, Correct Profile, Shuffled Profile) and the eight-item dataset in `examples/learner_conditioned_pilot_v1.jsonl`. Prepare its 48 auditable request records without making API calls:
-
-```powershell
-python scripts/prepare_learner_conditioned_pilot.py examples/learner_conditioned_pilot_v1.jsonl --provider YOUR_PROVIDER --model EXACT_MODEL_ID --temperature 0.2 --top-p 1.0 --max-output-tokens 1800 --reasoning-effort medium --repeats 2 --seed 20261222 --output data/benchmarks/learner-conditioned-pilot-v1-requests.jsonl
-```
-
-This is a **profile-conditioned generation experiment**, not an end-to-end Study Agent evaluation. The builder sends direct prompts to a standalone model; it does not invoke TaskAnalyzer, AgentReasoner, Teacher, KnowledgeGraph, learner-state persistence, or the agent tool loop. It can test whether explicit or mismatched profile context changes model responses and how well AI evaluators judge their fit to the target profile. It cannot establish that the Study Agent runtime uses learner state correctly or improves learning outcomes.
-
-The offline builder records exact message payloads, prompt hashes, profile/condition metadata, declared model parameters, and a sidecar manifest. It does not execute model requests. See [the benchmark specification](docs/learner-conditioned-benchmark-specification.md#offline-generation-request-builder) for the payload boundary and execution limitations.
-
+Do not use the legacy `scripts/evaluate_learner_adaptation.py` workflow or its old rubric to make learner-experience claims. Any future evaluation must follow a reviewed and frozen learner-conditioned protocol, preserve exact generation/evaluation artifacts, and disclose AI-assisted evaluation limitations.
 
 ### Offline module demonstrations
 
@@ -207,7 +187,7 @@ The following limits are important when interpreting the project:
 1. **Assessment scoring is heuristic.** AssessmentEvaluator uses normalized text, rubric-token matching, and a limited negation check. It is not a semantic grader and can mishandle valid paraphrases or superficially similar incorrect answers. Learner stages are rule-based estimates, not psychometrically validated mastery scores.
 2. **Teaching validation is model-based.** A second model review may catch some major issues, but model agreement is not independent proof. The validator can return UNCERTAIN.
 3. **Evidence verification is bounded.** Retrieval relevance, claim matching, and verification statuses are harness-level signals. They do not establish universal factual correctness.
-4. **Learning impact has not been established.** The repository has engineering tests and an exploratory paired-output runner, but no completed controlled study with real learners.
+4. **Learning impact has not been established.** The repository has engineering tests and a proposed learner-conditioned benchmark design, but no valid completed learner-experience comparison or controlled study with real learners.
 5. **The learner model is explicit but limited.** It primarily reflects recorded assessments and concept relations; it is not a complete cognitive or longitudinal learning model.
 6. **Architecture migration is incomplete.** The legacy runtime remains active while the modular package and application services are introduced incrementally.
 7. **The separate Coder subsystem is not the Study Agent's learning loop.** It has its own harness and sandbox boundary and should be presented as an auxiliary engineering component.
@@ -228,7 +208,7 @@ A concise, application-oriented summary of the project's implementation, evaluat
 - [Token usage observability](docs/token-usage-observability.md)
 - [AI assistance and evaluation disclosure](docs/ai-assistance-disclosure.md)
 - [Learner adaptation evaluation protocol](docs/learner-adaptation-evaluation.md)
-- [Learner adaptation blind review results](docs/learner-adaptation-blind-review-results.md)
+- [Archived invalidated learner adaptation review (audit record only)](docs/learner-adaptation-blind-review-results.md)
 - [Learner-conditioned benchmark specification](docs/learner-conditioned-benchmark-specification.md)
 - [Learner-conditioned AI evaluation rubric](docs/learner-conditioned-evaluation-rubric.md)
 - [Pilot benchmark dataset](examples/learner_conditioned_pilot_v1.jsonl)
