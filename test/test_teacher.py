@@ -79,6 +79,8 @@ def test_teacher_generates_with_teaching_capability():
 
     assert result == "这是教学回答。"
     assert router.registry.success == [("teacher-free", "teaching")]
+    assert state.metrics["teaching_model"] == "teacher-free"
+    assert state.metrics["teaching_effort"] is None
 
 
 def test_teacher_falls_back_across_failed_models():

@@ -2,7 +2,7 @@
 
 This plan moves the existing repository toward the modular architecture without a risky big-bang rewrite.
 
-## Current status (architecture branch)
+## Current status (master checked 2026-12-22)
 
 The first structural slice is implemented and its latest CI run passed on Python 3.11 and 3.13, including the separate Coder sandbox security job. It adds `src/study_agent/` domain/ports/application/infrastructure modules, a versioned Dossier repository, counterexample audit contracts/service, a security-module compatibility move, a shared composition root, and architecture/regression tests.
 

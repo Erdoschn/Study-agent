@@ -188,8 +188,12 @@ class OpenAICompatibleClient(ModelClient):
                 "LLM 返回格式异常：响应缺少有效的 choices.message.content。"
             ) from exc
 
-        self._record_usage(status="success", usage=usage if isinstance(usage, dict) else None,
-                           started_at=started_at)
+        self._record_usage(
+            status="success",
+            usage=usage if isinstance(usage, dict) else None,
+            started_at=started_at,
+            prefix_fingerprint=prefix_fingerprint,
+        )
         context = current_context()
         if context is not None:
             try:

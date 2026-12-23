@@ -294,6 +294,8 @@ class Teacher:
                         True,
                     )
 
+                state.metrics["teaching_model"] = model.name
+                state.metrics["teaching_effort"] = choice.effort
                 state.metrics["teaching_validation_enabled"] = bool(self.validate_teaching)
                 if self.teaching_validator is None:
                     state.metrics["teaching_validation_status"] = "DISABLED"
@@ -311,6 +313,10 @@ class Teacher:
                     str(item.get("severity", "")).lower() == "major"
                     for item in findings
                 )
+                # Preserve the initial finding count separately. The public
+                # confirmed_errors metric represents unresolved errors after
+                # the latest validation, not historical findings already fixed.
+                state.metrics["teaching_validation_initial_confirmed_errors"] = len(findings)
                 state.metrics["teaching_validation_confirmed_errors"] = len(findings)
                 state.metrics["teaching_answer_verified"] = False
                 state.metrics["teaching_revision"] = False
@@ -381,6 +387,7 @@ class Teacher:
                     "effort", state.metrics.get("teaching_validation_effort")
                 )
                 state.metrics["teaching_revision_errors_remaining"] = len(remaining)
+                state.metrics["teaching_validation_confirmed_errors"] = len(remaining)
                 state.metrics["teaching_revision_verified"] = (
                     revised_status == "PASS" and not remaining
                 )

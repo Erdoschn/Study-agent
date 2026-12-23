@@ -24,6 +24,8 @@ class TaskAnalysis:
     assessment_requested: bool = False
     assessment_concept: str = ""
     assessment_difficulty: str = "graduate"
+    model_name: str | None = None
+    reasoning_effort: str | None = None
 
 
 def is_explicit_assessment_request(question: str) -> bool:
@@ -100,6 +102,8 @@ class TaskAnalyzer:
                     )
                     analysis = self._parse(raw)
                     analysis.domain = self._normalize_domain(question, analysis.domain)
+                    analysis.model_name = model.name
+                    analysis.reasoning_effort = choice.effort
                     analysis.assessment_requested = (
                         analysis.assessment_requested
                         or self._is_explicit_assessment_request(question)

@@ -184,6 +184,8 @@ def test_openai_compatible_client_records_usage_without_storing_payload(monkeypa
     event = json.loads(event_text.strip())
     assert event["provider"] == "test-provider"
     assert event["model"] == "test-model"
+    assert isinstance(event["prefix_fingerprint"], str)
+    assert len(event["prefix_fingerprint"]) == 64
     assert "private system prompt" not in event_text
     assert "private user prompt" not in event_text
     assert "not-recorded" not in event_text

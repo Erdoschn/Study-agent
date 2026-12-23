@@ -121,3 +121,5 @@ def test_analyze_marks_explicit_assessment_request_without_proactive_testing():
     result = analyzer.analyze("给我一道 self-attention 的题测试一下我")
     assert result.assessment_requested is True
     assert "self-attention" in result.assessment_concept
+    assert result.model_name == "fake"
+    assert result.reasoning_effort is None
