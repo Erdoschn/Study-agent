@@ -119,6 +119,8 @@ The project requires Python 3.11 or 3.13 for the CI-tested configurations.
 
 ## Demonstration and evaluation
 
+See the [portfolio demo runbook](docs/demo-runbook.md) for an evidence-led recording sequence, a bounded live paired-run command, and explicit claim/privacy checks.
+
 ### Run a paired learner-state comparison
 
 The repository includes a small exploratory runner comparing two conditions on the same questions:
